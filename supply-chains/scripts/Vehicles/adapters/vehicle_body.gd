@@ -8,6 +8,14 @@ class_name VehicleBody
 @onready var front_left_wheel: Node2D = $VehicleSprite/frontLeftTireSprite
 @onready var front_right_wheel: Node2D = $VehicleSprite/frontRightTireSprite
 
+@export var use_sim_physics: bool = true
+const LEGACY_TYPES: Array[String] = []
+var sim: SimVehicle
+var driver: VehicleDriver
+var sim_accumulator: float = 0.0
+var _applied_pos: Vector2
+var _applied_rot: float
+
 var vehicleSpecs: VehicleData
 var vehicleType: String
 var vehicleNumber: int
@@ -31,6 +39,7 @@ func _ready():
 		
 	_setup_sprite()
 	_build_components()
+	_setup_sim()
 	update_cargo_sprite()
 	
 	if pathDebugLine:
@@ -96,8 +105,71 @@ func get_total_weight() -> float:
 	return weight
 
 func _physics_process(delta: float) -> void:
+	if sim != null:
+		return
 	if movement:
 		movement.tick(delta * Global.speed_tier)
+
+func _setup_sim() -> void:
+	if not use_sim_physics or LEGACY_TYPES.has(vehicleType):
+		return
+	if not VehicleDefinitionFactory.is_simulatable(vehicleSpecs):
+		return
+	var def: VehicleDefinition = VehicleDefinitionFactory.from_vehicle_data(vehicleSpecs)
+	for warning in def.get_validation_warnings():
+		push_warning(warning)
+	sim = SimVehicle.new()
+	sim.setup(def)
+	sim.reset(SimUnits.vec_px_to_m(global_position), rotation)
+	_applied_pos = global_position
+	_applied_rot = rotation
+	driver = VehicleDriver.new()
+	driver.setup(sim)
+	driver.max_speed = float(vehicleSpecs.mobility.vehicle_speed) * SimUnits.KMH_TO_MS
+	driver.needs_help.connect(func() -> void: print("%s is stuck and needs help" % vehicleID))
+	VehicleSimulator.register(self)
+	if cargo != null:
+		cargo.cargo_changed.connect(_sync_cargo_to_sim)
+		_sync_cargo_to_sim()
+	sim.debug_trace_steps = 20
+
+func apply_sim_state(elapsed: float) -> void:
+	global_position = SimUnits.vec_m_to_px(sim.pos_m)
+	rotation = sim.yaw
+	_applied_pos = global_position
+	_applied_rot = rotation
+	velocity = SimUnits.vec_m_to_px(sim.get_world_velocity())
+	if movement != null:
+		movement.current_speed = sim.u * SimUnits.PX_PER_M
+		movement.is_reversing = sim.is_reversing()
+	if front_left_wheel != null:
+		front_left_wheel.rotation = sim.wheels[0].steer_angle
+		front_right_wheel.rotation = sim.wheels[1].steer_angle
+	sim.set_towed_mass(_get_towed_mass())
+	if articulation != null:
+		articulation.tick(elapsed, sim.steer_angle / maxf(sim.max_steer_rad(), 0.001))
+
+func sync_external_pose() -> void:
+	if global_position.distance_squared_to(_applied_pos) > 0.01 \
+			or absf(angle_difference(rotation, _applied_rot)) > 0.001:
+		sim.reset(SimUnits.vec_px_to_m(global_position), rotation)
+		driver.stop()
+		_applied_pos = global_position
+		_applied_rot = rotation
+
+func _sync_cargo_to_sim() -> void:
+	var def: VehicleDefinition = sim.def
+	var mass: float = float(cargo.cargoWeight)
+	var fill: float = clampf(mass / maxf(def.cargo_capacity_kg, 1.0), 0.0, 1.0)
+	sim.set_cargo(mass, def.cargo_bed_center_m, def.cargo_bed_height_m + 0.5 * fill)
+
+func sim_drive_to(world_px: Vector2) -> void:
+	var from_cell: Vector2i = Vector2i((global_position / Global.TILE_SIZE).floor())
+	var to_cell: Vector2i = Vector2i((world_px / Global.TILE_SIZE).floor())
+	var pts: Array[Vector2] = []
+	pts.assign(GridManager.get_point_path_open_ends(from_cell, to_cell))
+	pts = Global.smooth_path_corners(pts, Global.ON_ROAD_CHAMFER_DISTANCE)
+	driver.set_path_px(pts)
 
 func _on_second_passed() -> void:
 	if drivetrain and not parked:
@@ -107,6 +179,8 @@ func _on_out_of_fuel() -> void:
 	velocity = Vector2.ZERO
 	if movement:
 		movement.current_speed = 0.0
+	if driver != null:
+		driver.stop()
 	Global.show_popup("%s_%s is out of fuel!" % [vehicleType, vehicleNumber])
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -115,3 +189,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if clickable_rect.has_point(get_local_mouse_position()) or (articulation != null and articulation.mouse_over_rear()):
 			Global.vehicle_ui_selected = vehicleID
 			Global.set_deferred("vehicle_ui_open", true)
+
+func _get_towed_mass() -> float:
+	if attachments == null:
+		return 0.0
+	var mass: float = float(attachments.pullingWeight)
+	var trailer = attachments.get_hitch()
+	if trailer != null and "cargo" in trailer and trailer.cargo != null:
+		mass += float(trailer.cargo.cargoWeight)
+	return mass

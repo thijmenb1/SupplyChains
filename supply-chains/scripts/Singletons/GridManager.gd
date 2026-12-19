@@ -3,6 +3,7 @@ extends Node
 var occupied_cells: Dictionary = {}
 var building_solid_cells: Dictionary = {}
 var road_colors: Dictionary = {}
+var terrain_provider: TileTerrainProvider
 
 const ROAD_WEIGHT_THRESHOLD: float = 3.0
 var astar := AStarGrid2D.new()
@@ -16,6 +17,9 @@ func setup_astar_grid(width_tiles: int, heigth_tiles: int) -> void:
 	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	astar.update()
+
+func set_terrain_provider(tp: TileTerrainProvider) -> void:
+	terrain_provider = tp
 
 func can_place_building(grid_pos: Vector2i, size: Vector2i) -> bool:
 	return can_place_on_cells(get_footprint_cells(grid_pos, size))
@@ -90,6 +94,25 @@ func set_cells_astar_solid(cells: Array[Vector2i], solid: bool) -> void:
 
 func set_footprint_astar_solid(grid_pos: Vector2i, size: Vector2i, solid: bool) -> void:
 	set_cells_astar_solid(get_footprint_cells(grid_pos, size), solid)
+
+func sync_astar_from_terrain(terrain_provider: TileTerrainProvider) -> void:
+	for x in range(astar.region.position.x, astar.region.end.x):
+		for y in range(astar.region.position.y, astar.region.end.y):
+			var cell := Vector2i(x, y)
+			if building_solid_cells.has(cell):
+				continue
+			var pos_m := Vector2(cell) * (float(Global.TILE_SIZE) / SimUnits.PX_PER_M)
+			var sample := TerrainSample.new()
+			terrain_provider.sample(pos_m, sample)
+			
+			var base_cost: float = sample.surface.nav_cost if sample.surface != null else 1.8
+			var grade_mag: float = sample.grade.length()
+			var grade_penalty: float = 1.0 + (grade_mag / maxf(terrain_provider.max_grade, 0.01)) * 3.5
+			
+			if base_cost > 1.4:
+				base_cost *= 2.5
+			
+			astar.set_point_weight_scale(cell, base_cost * grade_penalty)
 
 func _open_ends(start: Vector2i, end: Vector2i) -> Array[Vector2i]:
 	var opened: Array[Vector2i] = []

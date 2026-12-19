@@ -256,7 +256,7 @@ func apply_pending_load() -> void:
 			f = Global.create_factory(
 				d["factory_type"],
 				d["grid_pos"],
-				d.get("size", Vector2i.ZERO))   # ZERO = use the def's size
+				d.get("size", Vector2i.ZERO))
 		if f != null:
 			f.apply_dict(d)
 			if Global.road_layer:

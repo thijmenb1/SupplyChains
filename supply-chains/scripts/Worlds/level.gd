@@ -27,14 +27,13 @@ var noise_ore: Noise
 var chunk_size: int = 16
 var render_distance: int = 9
 const CHUNK_BUDGET_USE: int = 5000
-var loaded_chunks: Dictionary = {} # Keeps track of already generated chunks
-var world_size : int = 300   #chunks
+var loaded_chunks: Dictionary = {}
+var world_size : int = 300
 
 var _pending_chunks: Array[Vector2i] = []
 var _last_cam_chunk := Vector2i(1 << 30, 1 << 30)
 var _last_reach := Vector2i(-1,-1)
  
-#temp vars
 var selected_terrainSet: int = 0
 
 var selectedCell
@@ -47,7 +46,6 @@ var drag_start_cell: Vector2i = Vector2i.ZERO
 var is_dragging_mine: bool = false
 const MINE_MAX_SIDE: int = 20
 
-# Airstrip vars
 var airstrip_start: Vector2i = Vector2i(-9999, -9999)
 var airstrip_dragging: bool = false
 var airstrip_edit_index: int = -1
@@ -57,7 +55,6 @@ const AIRSTRIP_MIN_LENGTH: int = 30
 const AIRSTRIP_WIDTH: int = 3
 const AIRSTRIP_MIN_DRAG: int = 5
 
-# Taxiway vars
 var taxiway_start: Vector2i = Vector2i(-9999, -9999)
 var taxiway_dragging: bool = false
 const TAXIWAY_WIDTH: int = 2
@@ -93,6 +90,18 @@ func _ready():
 	Global.construction_layer = $ConstructionLayer
 	
 	Save.apply_pending_load()
+	
+	var tp = TileTerrainProvider.new()
+	tp.terrain_layer = TerrainLayer
+	tp.road_layer = RoadLayer
+	tp.noise_alt = noise_alt
+	tp.noise_moist = noise_moist
+	tp.add_mud_zone(Rect2i(40, 30, 6, 4))
+	tp.add_grade_zone(Rect2i(60, 30, 8, 4), Vector2(0.08, 0.0))
+	tp.measure_grade(Rect2i(0, 0, 100, 100))
+	VehicleSimulator.set_terrain(tp)
+	add_child(VehicleDebugOverlay.new())
+	add_child(preload("res://scripts/Vehicles/adapters/sim_test_controller.gd").new())
 	
 	if camera:
 		update_chunks_around_camera(-1)

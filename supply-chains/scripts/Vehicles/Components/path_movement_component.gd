@@ -495,7 +495,7 @@ func _begin_staging(dock_data: Dictionary) -> void:
 	if hitch != null and hitch.is_coupled:
 		var tow_point_node = hitch.get_node_or_null("TowPoint")
 		var tow_offset: Vector2 = tow_point_node.position if tow_point_node else Vector2(-20, 0)
-		hitch.rotation = vehicle.rotation   # same heading as the tractor, no +PI
+		hitch.rotation = vehicle.rotation
 		hitch.global_position = hitch.hitch_marker.global_position - tow_offset.rotated(vehicle.rotation)
 		trailer_reverse_baseline = 0.0
 		prev_articulation = 0.0
@@ -580,7 +580,7 @@ func navigate_to_tile(destination_tile: Vector2i) -> void:
 		current_path = _get_road_only_path(current_tile, destination_tile)
 		if current_path.is_empty():
 			current_path.assign(GridManager.get_point_path_open_ends(current_tile, destination_tile))
-	current_path = Global.chamfer_path_corners(current_path, Global.ON_ROAD_CHAMFER_DISTANCE)
+	current_path = Global.smooth_path_corners(current_path, Global.ON_ROAD_CHAMFER_DISTANCE)
 	path_index = 0
 	update_debug_path_line()
 
@@ -803,7 +803,6 @@ func _find_work_tile(mine: FactoryInstance) -> Vector2i:
 	if best != Vector2i(-9999, -9999):
 		return best
 	
-	# Whole mine is solid (e.g. on a mountain): fall back to the ring around it
 	var search := Rect2i(mine.grid_pos - Vector2i.ONE, mine.size + Vector2i(2, 2))
 	var ring: Array[Vector2i] = []
 	for cell in GridManager.get_footprint_cells(search.position, search.size):

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://d0saxse46rjg0"]
 
-[ext_resource type="Script" uid="uid://cwqah6p6egytv" path="res://scripts/Vehicles/Components/vehicleBody.gd" id="1_0pi4w"]
+[ext_resource type="Script" uid="uid://i5g75ua6v87j" path="res://scripts/Vehicles/adapters/vehicle_body.gd" id="1_0pi4w"]
 [ext_resource type="Texture2D" uid="uid://dcsaf2llywke1" path="res://assets/Vehicles/trucks_topdown_spritesheet.png" id="2_cqc5i"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_pu4i8"]
@@ -168,7 +168,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_7oyyx")
 }],
-"loop": true,
+"loop": 1,
 "name": &"Komatsu_D65PXI",
 "speed": 0.0
 }, {
@@ -224,7 +224,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_wmfnl")
 }],
-"loop": true,
+"loop": 1,
 "name": &"Volvo_EC300DL",
 "speed": 0.0
 }, {
@@ -235,7 +235,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_psfx0")
 }],
-"loop": true,
+"loop": 1,
 "name": &"Vögele_Super_1603-3i",
 "speed": 0.0
 }, {
@@ -243,7 +243,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_mefu2")
 }],
-"loop": true,
+"loop": 1,
 "name": &"airbus_A400m_atlas",
 "speed": 5.0
 }, {
@@ -251,7 +251,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_cyboj")
 }],
-"loop": true,
+"loop": 1,
 "name": &"airbus_H225m_Caracal",
 "speed": 5.0
 }, {
@@ -259,7 +259,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_741v7")
 }],
-"loop": true,
+"loop": 1,
 "name": &"boing chinook",
 "speed": 5.0
 }, {
@@ -267,7 +267,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_e6wev")
 }],
-"loop": true,
+"loop": 1,
 "name": &"cementMixerTruck",
 "speed": 0.0
 }, {
@@ -275,7 +275,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_0pi4w")
 }],
-"loop": true,
+"loop": 1,
 "name": &"de_havilland_DHC-6_Twin_otter",
 "speed": 5.0
 }, {
@@ -307,7 +307,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_cv7jh")
 }],
-"loop": true,
+"loop": 1,
 "name": &"flatbedTruck",
 "speed": 0.0
 }, {
@@ -315,7 +315,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_cqc5i")
 }],
-"loop": true,
+"loop": 1,
 "name": &"ford_7810",
 "speed": 5.0
 }, {
@@ -323,7 +323,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_d0fkt")
 }],
-"loop": true,
+"loop": 1,
 "name": &"liebherr_ta230_lintronic",
 "speed": 0.0
 }, {
@@ -331,7 +331,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_y6i81")
 }],
-"loop": true,
+"loop": 1,
 "name": &"liebherr_ta230_lintronic_rear",
 "speed": 5.0
 }, {
@@ -339,7 +339,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_gne0h")
 }],
-"loop": true,
+"loop": 1,
 "name": &"pilatus_PC-6_porter",
 "speed": 5.0
 }, {
@@ -347,7 +347,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_q7183")
 }],
-"loop": true,
+"loop": 1,
 "name": &"valtra_s416",
 "speed": 0.0
 }]

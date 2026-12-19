@@ -98,7 +98,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_gxxs2")
 }],
-"loop": true,
+"loop": 1,
 "name": &"bulkTrailer",
 "speed": 0.0
 }, {
@@ -130,7 +130,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_jv5y8")
 }],
-"loop": true,
+"loop": 1,
 "name": &"flatbedTrailer",
 "speed": 0.0
 }]

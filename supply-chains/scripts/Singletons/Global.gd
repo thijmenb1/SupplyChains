@@ -981,8 +981,8 @@ func generate_route() -> void:
 		var raw_offroad: PackedVector2Array = GridManager.get_point_path_open_ends(path_start, path_end)
 		var raw_onroad: Array[Vector2] = _get_road_only_path(path_start, path_end)
 		
-		route["Offroad_route"] = chamfer_path_corners(raw_offroad, ON_ROAD_CHAMFER_DISTANCE)
-		route["Onroad_route"] = chamfer_path_corners(raw_onroad, ON_ROAD_CHAMFER_DISTANCE)
+		route["Offroad_route"] = smooth_path_corners(raw_offroad, ON_ROAD_CHAMFER_DISTANCE)
+		route["Onroad_route"] = smooth_path_corners(raw_onroad, ON_ROAD_CHAMFER_DISTANCE)
 
 func _get_road_only_path(start: Vector2i, end: Vector2i) -> Array[Vector2]:
 	var temp_path: Array[Vector2] = []
@@ -996,12 +996,11 @@ func _get_road_only_path(start: Vector2i, end: Vector2i) -> Array[Vector2]:
 			break
 	return temp_path
 
-func chamfer_path_corners(path: Array[Vector2], chamfer_dist: float) -> Array[Vector2]:
+func smooth_path_corners(path: Array[Vector2], turn_radius: float = 28.0, arc_steps: int = 4) -> Array[Vector2]:
 	if path.size() < 3:
 		return path
 
-	var result: Array[Vector2] = []
-	result.append(path[0])
+	var result: Array[Vector2] = [path[0]]
 
 	for i in range(1, path.size() - 1):
 		var prev: Vector2 = path[i - 1]
@@ -1010,20 +1009,27 @@ func chamfer_path_corners(path: Array[Vector2], chamfer_dist: float) -> Array[Ve
 
 		var incoming: Vector2 = corner - prev
 		var outgoing: Vector2 = next - corner
-		if incoming.length() < 0.01 or outgoing.length() < 0.01:
+		var in_len: float = incoming.length()
+		var out_len: float = outgoing.length()
+		if in_len < 0.01 or out_len < 0.01:
 			result.append(corner)
 			continue
 
-		var incoming_dir: Vector2 = incoming.normalized()
-		var outgoing_dir: Vector2 = outgoing.normalized()
-
-		if incoming_dir.dot(outgoing_dir) > 0.999:
+		var in_dir: Vector2 = incoming / in_len
+		var out_dir: Vector2 = outgoing / out_len
+		if in_dir.dot(out_dir) > 0.999:
 			result.append(corner)
 			continue
 
-		var trim: float = min(chamfer_dist, min(incoming.length(), outgoing.length()) * 0.5)
-		result.append(corner - incoming_dir * trim)
-		result.append(corner + outgoing_dir * trim)
+		var trim: float = minf(turn_radius, minf(in_len, out_len) * 0.48)
+		var p0: Vector2 = corner - in_dir * trim
+		var p2: Vector2 = corner + out_dir * trim
+
+		for step in range(arc_steps + 1):
+			var t: float = float(step) / float(arc_steps)
+			var omt: float = 1.0 - t
+			var pt: Vector2 = omt * omt * p0 + 2.0 * omt * t * corner + t * t * p2
+			result.append(pt)
 
 	result.append(path[path.size() - 1])
 	return result
@@ -1097,12 +1103,12 @@ func is_excavator(vehicle_type: String) -> bool:
 func is_mine_in_use(mine: FactoryInstance, except_vehicle = null) -> bool:
 	for type in garage:
 		for v in garage[type]:
-			if v == except_vehicle or not is_instance_valid(v):
+			if v == except_vehicle or not is_instance_valid(v): 
 				continue
 			var m = v.get("movement")
 			if m != null and m.assigned_mine == mine:
 				return true
-	return true
+	return false
 
 func show_popup(message: String, duration: float = POPUP_DEFAULT_DURATION) -> void:
 	popup_requested.emit(message, duration)

@@ -115,14 +115,6 @@ func _on_create_route_gui_input(event):
 			})
 		Global.routes_revision += 1
 		Global.mark_routes_dirty()
-#		var new_line_offroad = ROUTE_LINE_SCENE.instantiate()
-#		var new_line_onroad = ROUTE_LINE_SCENE.instantiate()
-#		new_line_offroad.route_index = (Global.routes.size() -1)
-#		new_line_offroad.road_mode = "offroad"
-#		new_line_onroad.route_index = (Global.routes.size() - 1)
-#		new_line_onroad.road_mode = "onroad"
-#		Global.route_layer.add_child(new_line_onroad)
-#		Global.route_layer.add_child(new_line_offroad)
 
 func _route_view_update():
 	for child in TileVbox.get_children():
