@@ -6,6 +6,7 @@ extends Node2D
 @export var noiseOreText: NoiseTexture2D
 
 @export var TerrainLayer: TileMapLayer
+@export var TopoLayer: Node2D
 @export var ConstructionLayer: TileMapLayer
 @export var OreLayer: TileMapLayer
 @export var RoadLayer: TileMapLayer
@@ -15,15 +16,14 @@ extends Node2D
 @export var TreeScene: PackedScene
 @export var TreeLayer: Node2D
 
-var upgrade_size: Vector2i = Vector2i.ONE
-
-
 #generation vars
 var noise_alt: Noise
 var noise_temp: Noise
 var noise_moist: Noise
 var noise_ore: Noise
 
+var _topo_material: ShaderMaterial
+var show_topo_overlay: bool = true
 var chunk_size: int = 16
 var render_distance: int = 9
 const CHUNK_BUDGET_USE: int = 5000
@@ -74,6 +74,9 @@ func _ready():
 	noise_temp = noiseTempText.noise
 	noise_moist = noiseMoistText.noise
 	noise_ore = noiseOreText.noise
+	
+	_topo_material = ShaderMaterial.new()
+	_topo_material.shader = preload("res://shaders/chunk_topo.gdshader")
 	
 	selected_terrainSet = 0
 	Global.build_stage = Global.BuildStage.PLACE_RUNWAY
@@ -197,6 +200,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_handle_mining_area_input(event)
 		return
 	
+	if Input.is_action_just_pressed("toggle_topo"):
+		toggle_topo_overlay()
+	
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			Global.factory_ui_open = false
@@ -255,7 +261,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				paint_road()
 			elif is_dragging_right:
 				erase_road()
-	
 	
 func paint_road():
 	if Global.clickMode == "highlight":
@@ -571,10 +576,31 @@ func generate_chunk(chuck_x : int, chunk_y: int) -> void:
 	var start_x = chuck_x * chunk_size
 	var start_y = chunk_y * chunk_size
 	
-	for x in range(start_x, start_x + chunk_size):
-		for y in range(start_y, start_y + chunk_size):
-			var altitude := setBiome(x,y)
-			placeOres(x,y, altitude)
+	var img := Image.create(chunk_size + 2, chunk_size + 2, false, Image.FORMAT_RF)
+	
+	for x in range(-1, chunk_size + 1):
+		for y in range(-1, chunk_size + 1):
+			var wx = start_x + x
+			var wy = start_y + y
+			var altitude: float
+			if x >= 0 and x < chunk_size and y >= 0 and y < chunk_size:
+				altitude = setBiome(wx, wy)
+				placeOres(wx, wy, altitude)
+			else:
+				altitude = noise_alt.get_noise_2d(wx, wy)
+			img.set_pixel(x + 1, y + 1, Color(altitude, 0.0, 0.0, 1.0))
+	
+	var tex := ImageTexture.create_from_image(img)
+	var sprite := Sprite2D.new()
+	sprite.texture = tex
+	sprite.material = _topo_material
+	sprite.centered = false
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.region_enabled = true
+	sprite.region_rect = Rect2(1, 1, chunk_size, chunk_size)
+	sprite.position = TerrainLayer.map_to_local(Vector2i(start_x, start_y)) - Vector2(Global.TILE_SIZE, Global.TILE_SIZE) * 0.5
+	sprite.scale = Vector2(Global.TILE_SIZE, Global.TILE_SIZE)
+	TopoLayer.add_child(sprite)
 
 func setBiome(x: int, y: int) -> float:
 	var altitude = noise_alt.get_noise_2d(x,y)
@@ -755,3 +781,8 @@ func _finalize_mining_area(start_cell: Vector2i, end_cell: Vector2i) -> void:
 	if not vehicle.movement.assign_mine(mine, true):
 		Global.show_popup("Mine removed: excavator can't reach that area")
 	_cancel_mining_area_selection()
+
+func toggle_topo_overlay() -> void:
+	show_topo_overlay = not show_topo_overlay
+	if TopoLayer:
+		TopoLayer.visible = show_topo_overlay

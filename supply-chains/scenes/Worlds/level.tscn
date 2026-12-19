@@ -36,13 +36,14 @@ noise = SubResource("FastNoiseLite_8c41q")
 offsets = PackedFloat32Array(0, 0.09663866, 0.18067227, 0.22268908, 0.26890758, 0.34453782, 0.83613443, 0.89495796, 0.9327731, 0.9831933, 1)
 colors = PackedColorArray(0.24705882, 0.20784314, 0.32156864, 1, 0.12156863, 0.1254902, 0.23137255, 1, 0.35652, 0.25560004, 0.36, 1, 0.56, 0.3808, 0.44352, 1, 0.74, 0.62160003, 0.63935995, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.7411765, 0.62352943, 0.6392157, 1, 0.56078434, 0.38039216, 0.44313726, 1, 0.35686275, 0.25490198, 0.36078432, 1, 0.24705882, 0.20784314, 0.32156864, 1)
 
-[node name="Level" type="Node2D" unique_id=765950742 node_paths=PackedStringArray("TerrainLayer", "ConstructionLayer", "OreLayer", "RoadLayer", "PreviewLayer", "camera", "TreeLayer")]
+[node name="Level" type="Node2D" unique_id=765950742 node_paths=PackedStringArray("TerrainLayer", "TopoLayer", "ConstructionLayer", "OreLayer", "RoadLayer", "PreviewLayer", "camera", "TreeLayer")]
 script = ExtResource("1_66861")
 noiseHeigthText = SubResource("NoiseTexture2D_2r41h")
 noiseTempText = SubResource("NoiseTexture2D_klq6b")
 noiseMoistText = SubResource("NoiseTexture2D_b121j")
 noiseOreText = SubResource("NoiseTexture2D_olg7q")
 TerrainLayer = NodePath("TerrainLayer")
+TopoLayer = NodePath("TopoLayer")
 ConstructionLayer = NodePath("ConstructionLayer")
 OreLayer = NodePath("OreLayer")
 RoadLayer = NodePath("RoadLayer")
@@ -57,6 +58,8 @@ color_gradient = SubResource("Gradient_klq6b")
 
 [node name="TerrainLayer" type="TileMapLayer" parent="." unique_id=1631270430]
 tile_set = ExtResource("4_sskih")
+
+[node name="TopoLayer" type="Node2D" parent="." unique_id=187886243]
 
 [node name="OreLayer" type="TileMapLayer" parent="." unique_id=678250414]
 tile_set = ExtResource("4_sskih")
