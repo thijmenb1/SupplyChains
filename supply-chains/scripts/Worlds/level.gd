@@ -1,9 +1,17 @@
 extends Node2D
-
 @export var noiseHeigthText : NoiseTexture2D
+@export var noiseContText: NoiseTexture2D
+@export var noiseRidgText: NoiseTexture2D
+@export var noiseRiverText: NoiseTexture2D
 @export var noiseTempText: NoiseTexture2D
 @export var noiseMoistText: NoiseTexture2D
-@export var noiseOreText: NoiseTexture2D
+@export var noiseCoalText : NoiseTexture2D
+@export var noiseIronText: NoiseTexture2D
+@export var noiseLimestoneText: NoiseTexture2D
+@export var noiseCopperText: NoiseTexture2D
+@export var noiseSilicaText: NoiseTexture2D
+@export var noiseGoldText: NoiseTexture2D
+@export var noiseOilText: NoiseTexture2D
 
 @export var TerrainLayer: TileMapLayer
 @export var TopoLayer: Node2D
@@ -18,12 +26,19 @@ extends Node2D
 
 #generation vars
 var noise_alt: Noise
+var noise_cont: Noise
+var noise_ridg: Noise
 var noise_temp: Noise
 var noise_moist: Noise
-var noise_ore: Noise
+var noise_coal: Noise
+var noise_iron: Noise
+var noise_limestone: Noise
+var noise_copper: Noise
+var noise_silica: Noise
+var noise_gold: Noise
+var noise_oil: Noise
+var noise_river: Noise
 
-var _topo_material: ShaderMaterial
-var show_topo_overlay: bool = true
 var chunk_size: int = 16
 var render_distance: int = 9
 const CHUNK_BUDGET_USE: int = 5000
@@ -34,6 +49,11 @@ var _pending_chunks: Array[Vector2i] = []
 var _last_cam_chunk := Vector2i(1 << 30, 1 << 30)
 var _last_reach := Vector2i(-1,-1)
  
+enum OverlayMode { NONE = 0, TOPO = 1, MOISTURE = 2, RESOURCE = 3 }
+var _overlay_material: ShaderMaterial
+var current_overlay: OverlayMode = OverlayMode.NONE
+var _terrain_provider: TileTerrainProvider
+
 var selected_terrainSet: int = 0
 
 var selectedCell
@@ -66,17 +86,34 @@ func _ready():
 	# Randomize seeds
 	Global.world_seed = Global.pending_load.get("world_seed", randi() & 0x7fffffff)
 	noiseHeigthText.noise.seed = Global.world_seed
-	noiseTempText.noise.seed = Global.world_seed + 1
-	noiseMoistText.noise.seed = Global.world_seed + 2
-	noiseOreText.noise.seed = Global.world_seed + 3
+	noiseContText.noise.seed = Global.world_seed +10
+	noiseRidgText.noise.seed = Global.world_seed + 20
+	noiseTempText.noise.seed = Global.world_seed + 30
+	noiseMoistText.noise.seed = Global.world_seed + 40
+	noiseCoalText.noise.seed = Global.world_seed + 50
+	noiseIronText.noise.seed = Global.world_seed + 60
+	noiseLimestoneText.noise.seed = Global.world_seed + 70
+	noiseCopperText.noise.seed = Global.world_seed + 80
+	noiseSilicaText.noise.seed = Global.world_seed + 90
+	noiseGoldText.noise.seed = Global.world_seed + 100
+	noiseOilText.noise.seed = Global.world_seed + 200
+	noiseRiverText.noise.seed = Global.world_seed + 300
 	
 	noise_alt = noiseHeigthText.noise
+	noise_cont = noiseContText.noise
+	noise_ridg = noiseRidgText.noise
 	noise_temp = noiseTempText.noise
 	noise_moist = noiseMoistText.noise
-	noise_ore = noiseOreText.noise
+	noise_coal = noiseCoalText.noise
+	noise_iron = noiseIronText.noise
+	noise_limestone = noiseLimestoneText.noise
+	noise_copper = noiseCopperText.noise
+	noise_silica = noiseSilicaText.noise
+	noise_gold = noiseGoldText.noise
+	noise_oil = noiseOilText.noise
+	noise_river = noiseRiverText.noise
 	
-	_topo_material = ShaderMaterial.new()
-	_topo_material.shader = preload("res://shaders/chunk_topo.gdshader")
+	set_overlay_mode(current_overlay)
 	
 	selected_terrainSet = 0
 	Global.build_stage = Global.BuildStage.PLACE_RUNWAY
@@ -105,6 +142,12 @@ func _ready():
 	VehicleSimulator.set_terrain(tp)
 	add_child(VehicleDebugOverlay.new())
 	add_child(preload("res://scripts/Vehicles/adapters/sim_test_controller.gd").new())
+	_overlay_material = ShaderMaterial.new()
+	_overlay_material.shader = preload("res://shaders/overlay.gdshader")
+	_terrain_provider = tp
+	if _overlay_material:
+		_overlay_material.set_shader_parameter("mud_wetness", tp.mud_wetness)
+		_overlay_material.set_shader_parameter("overlay_mode", int(current_overlay))
 	
 	if camera:
 		update_chunks_around_camera(-1)
@@ -200,8 +243,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_handle_mining_area_input(event)
 		return
 	
-	if Input.is_action_just_pressed("toggle_topo"):
-		toggle_topo_overlay()
+	if Input.is_action_just_pressed("cycle_overlay"):
+		set_overlay_mode((int(current_overlay) + 1) % 4 as OverlayMode)
 	
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
@@ -572,11 +615,15 @@ func _generate_pending_chunks(budget_used: int) -> void:
 		if budget_used >= 0 and Time.get_ticks_usec() - start > budget_used:
 			break
 
-func generate_chunk(chuck_x : int, chunk_y: int) -> void:
+func generate_chunk(chuck_x: int, chunk_y: int) -> void:
 	var start_x = chuck_x * chunk_size
 	var start_y = chunk_y * chunk_size
 	
-	var img := Image.create(chunk_size + 2, chunk_size + 2, false, Image.FORMAT_RF)
+	# R = altitude, G = wetness (0..1), B = normalized slope (0..1)
+	var img := Image.create(chunk_size + 2, chunk_size + 2, false, Image.FORMAT_RGBAF)
+	var cell_m: float = float(Global.TILE_SIZE) / SimUnits.PX_PER_M
+	var k: float = _terrain_provider.height_scale_m / cell_m
+	var max_g: float = _terrain_provider.max_grade
 	
 	for x in range(-1, chunk_size + 1):
 		for y in range(-1, chunk_size + 1):
@@ -587,13 +634,20 @@ func generate_chunk(chuck_x : int, chunk_y: int) -> void:
 				altitude = setBiome(wx, wy)
 				placeOres(wx, wy, altitude)
 			else:
-				altitude = noise_alt.get_noise_2d(wx, wy)
-			img.set_pixel(x + 1, y + 1, Color(altitude, 0.0, 0.0, 1.0))
+				altitude = get_altitude(wx, wy)
+			
+			# Exact same moisture & grade formulas as TileTerrainProvider._noise_info()
+			var wet: float = clampf((noise_moist.get_noise_2d(float(wx), float(wy)) + 0.1) / 0.9, 0.0, 1.0)
+			var gx: float = (get_altitude(float(wx) + 0.5, float(wy)) - get_altitude(float(wx) - 0.5, float(wy))) * k
+			var gy: float = (get_altitude(float(wx), float(wy) + 0.5) - get_altitude(float(wx), float(wy) - 0.5)) * k
+			var slope_norm: float = clampf(Vector2(gx, gy).length() / max_g, 0.0, 1.0)
+			
+			img.set_pixel(x + 1, y + 1, Color(altitude, wet, slope_norm, 1.0))
 	
 	var tex := ImageTexture.create_from_image(img)
 	var sprite := Sprite2D.new()
 	sprite.texture = tex
-	sprite.material = _topo_material
+	sprite.material = _overlay_material
 	sprite.centered = false
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.region_enabled = true
@@ -603,81 +657,96 @@ func generate_chunk(chuck_x : int, chunk_y: int) -> void:
 	TopoLayer.add_child(sprite)
 
 func setBiome(x: int, y: int) -> float:
-	var altitude = noise_alt.get_noise_2d(x,y)
-	
-	var base_temp = noise_temp.get_noise_2d(x,y)
-	var moisture = noise_moist.get_noise_2d(x,y)
-	
+	var altitude: float = get_altitude(x, y)
+	var coords := Vector2i(x, y)
+
+	var base_temp: float = noise_temp.get_noise_2d(x, y)
+	var moisture: float = noise_moist.get_noise_2d(x, y)
+
 	const CLIMATE_HALF_HEIGHT = 6000.0
-	var latitude = clamp(abs(y) / CLIMATE_HALF_HEIGHT, 0.0, 1.0)
-	var temperature = base_temp + (1.0 - latitude) * 0.25 - max(altitude, 0.0) * 0.35
-	temperature += noise_temp.get_noise_2d(x+4000, y+4000) * 0.08
-	var coords = Vector2i(x, y)
-	
-	if altitude <= -0.10:
-		if temperature < -0.55:
+	var latitude: float = clamp(abs(y) / CLIMATE_HALF_HEIGHT, 0.0, 1.0)
+	var temperature: float = base_temp + (1.0 - latitude) * 0.30 - max(altitude, 0.0) * 0.65
+	temperature += noise_temp.get_noise_2d(x + 4000, y + 4000) * 0.05
+
+	var river_here: bool = is_river(x, y, altitude)
+
+	if altitude <= -0.10 or river_here:
+		if temperature < -0.50:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COLD_WATER_ATLAS)
 		else:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.WATER_ATLAS)
-	elif between(altitude, -0.10, -0.05):
-		if temperature < -0.55:
+		if river_here:
+			GridManager.astar.set_point_solid(coords, true)
+			return -0.12
+	elif altitude < -0.04:
+		if temperature < -0.45:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COLD_SAND_ATLAS)
 		else:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SAND_ATLAS)
-	elif between(altitude, -0.05, 0.45):
-		if temperature < -0.45:
-			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SNOW_ATLAS)
-		elif temperature < -0.15:
-			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.TOUNDRA_ATLAS)
-		elif temperature < 0.20:
-			if moisture < -0.1:
-				var random: float = _cell_rand(x, y, 1)
-				if random <= 0.15:
-					TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.GRASS_ALT_ATLAS)
-				else:
-					TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.GRASS_ATLAS)
-			else:
-#				var random: float = _cell_rand(x, y, 1)
-#				if random <= 0.15:
-#					var tree = TreeScene.instantiate()
-#					tree.position = TerrainLayer.map_to_local(coords)
-#					TreeLayer.add_child(tree)
-				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.FORREST_ATLAS)
-		else:
-			if moisture < -0.05:
-				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SAND_ATLAS)
-			else:
-				var random: float = _cell_rand(x, y, 1)
-				if random <= 0.15:
-					TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SAVANA_ALT_ATLAS)
-				else:
-					TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SAVANA_ATLAS)
-	elif altitude > 0.40:
-		if temperature < -0.2:
+	elif altitude >= 0.45:
+		if temperature < -0.10 or altitude >= 0.62:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SNOW_ATLAS)
 		else:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.MOUNTAIN_ATLAS)
-			
+	elif altitude >= 0.32:
+		if temperature < -0.25:
+			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.TOUNDRA_ATLAS)
+		else:
+			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.MOUNTAIN_ATLAS)
+	else:
+		if temperature < -0.42:
+			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SNOW_ATLAS)
+		elif temperature < -0.15:
+			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.TOUNDRA_ATLAS)
+		elif moisture < 0.05:
+			if _cell_rand(x, y, 1) <= 0.15:
+				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.GRASS_ALT_ATLAS)
+			else:
+				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.GRASS_ATLAS)
+		else:
+			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.FORREST_ATLAS)
+
 	update_astar_cell_from_biome(coords, altitude)
 	return altitude
 
 func placeOres(x: int, y: int, altitude: float) -> void:
-	var coords := Vector2i(x, y)
-	var ore = noise_ore.get_noise_2d(x,y)
-	var rng = _cell_rand(x, y, 0)
+	if altitude <= 0.02:
+		return
 	
-	if ore > -0.30 && altitude > 0.10:
-		if rng <= 0.01:
-			OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.GOLD_ORE_ATLAS)
-		elif rng <= 0.4:
-			OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COAL_ORE_ATLAS)
-		elif rng <= 0.7:
-			OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COPPER_ORE_ATLAS)
-		else:
-			OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.IRON_ORE_ATLAS)
+	var coords := Vector2i(x, y)
+	
+	if altitude > 0.25 and noise_gold.get_noise_2d(x, y) > 0.62:
+		OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.GOLD_ORE_ATLAS)
+	elif altitude > 0.14 and noise_copper.get_noise_2d(x, y) > 0.44:
+		OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COPPER_ORE_ATLAS)
+#	elif altitude > 0.10 and noise_silica.get_noise_2d(x, y) > 0.42:
+#		OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SILICA_ORE_ATLAS)
+	elif altitude > 0.08 and noise_iron.get_noise_2d(x, y) > 0.36:
+		OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.IRON_ORE_ATLAS)
+#	elif altitude > 0.05 and noise_limestone.get_noise_2d(x, y) > 0.34:
+#		OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.LIMESTONE_ORE_ATLAS)
+	elif altitude > 0.04 and noise_coal.get_noise_2d(x, y) > 0.32:
+		OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COAL_ORE_ATLAS)
+
+func get_altitude(x: int, y: int) -> float:
+	var cont: float = noise_cont.get_noise_2d(x, y)
+	var detail: float = noise_alt.get_noise_2d(x, y) * 0.25
+	var base_alt: float = cont + detail
+	
+	if base_alt > 0.05:
+		var ridge: float = noise_ridg.get_noise_2d(x, y)
+		var mountain_mask: float = clampf((base_alt - 0.05) / 0.35, 0.0, 1.0)
+		base_alt += (ridge * ridge) * 0.55 * mountain_mask
 		
+	return base_alt
 
-
+func is_river(x: float, y: float, altitude: float) -> bool:
+	if altitude <= -0.11 or altitude >= 0.42:
+		return false
+	var river_dist: float = abs(noise_river.get_noise_2d(x, y * 0.5))
+	var width: float = 0.008 + clampf((0.35 - altitude) * 0.012, 0.0, 0.006)
+	return river_dist < width
+	
 func between(val : float, start: float, end: float) -> bool:
 	if val >= start and val < end:
 		return true
@@ -782,7 +851,11 @@ func _finalize_mining_area(start_cell: Vector2i, end_cell: Vector2i) -> void:
 		Global.show_popup("Mine removed: excavator can't reach that area")
 	_cancel_mining_area_selection()
 
-func toggle_topo_overlay() -> void:
-	show_topo_overlay = not show_topo_overlay
+func set_overlay_mode(mode: OverlayMode) -> void:
+	current_overlay = mode
+	if _overlay_material:
+		_overlay_material.set_shader_parameter("overlay_mode", int(mode))
 	if TopoLayer:
-		TopoLayer.visible = show_topo_overlay
+		TopoLayer.visible = (mode == OverlayMode.TOPO or mode == OverlayMode.MOISTURE)
+	if OreLayer:
+		OreLayer.visible = (mode == OverlayMode.RESOURCE)
