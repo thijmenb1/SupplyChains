@@ -3,7 +3,7 @@ shader_type canvas_item;
 uniform int overlay_mode = 1;
 
 uniform float sea_level = -0.10;
-uniform float contour_step = 0.05;
+uniform float contour_step = 0.06;
 uniform float line_width_px = 1.0;
 
 uniform float ocean_step = 0.10;

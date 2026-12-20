@@ -39,6 +39,15 @@ var noise_gold: Noise
 var noise_oil: Noise
 var noise_river: Noise
 
+var river_cells: Dictionary = {}
+var river_bank_cells: Dictionary = {}
+var coastal_cells: Dictionary = {}
+
+var tide_level: float = 0.0
+var _tide_time: float = 0.0
+var _last_month: int = -1
+var _last_tide_high: bool = false
+
 var chunk_size: int = 16
 var render_distance: int = 9
 const CHUNK_BUDGET_USE: int = 5000
@@ -49,6 +58,8 @@ var _pending_chunks: Array[Vector2i] = []
 var _last_cam_chunk := Vector2i(1 << 30, 1 << 30)
 var _last_reach := Vector2i(-1,-1)
  
+const SEA_LEVEL: float = -0.10
+const CONTOUR_STEP: float = 0.05
 enum OverlayMode { NONE = 0, TOPO = 1, MOISTURE = 2, RESOURCE = 3 }
 var _overlay_material: ShaderMaterial
 var current_overlay: OverlayMode = OverlayMode.NONE
@@ -113,6 +124,8 @@ func _ready():
 	noise_oil = noiseOilText.noise
 	noise_river = noiseRiverText.noise
 	
+	generate_rivers()
+	
 	set_overlay_mode(current_overlay)
 	
 	selected_terrainSet = 0
@@ -136,9 +149,10 @@ func _ready():
 	tp.road_layer = RoadLayer
 	tp.noise_alt = noise_alt
 	tp.noise_moist = noise_moist
+	tp.altitude_func = Callable(self, "get_altitude")
 	tp.add_mud_zone(Rect2i(40, 30, 6, 4))
 	tp.add_grade_zone(Rect2i(60, 30, 8, 4), Vector2(0.08, 0.0))
-	tp.measure_grade(Rect2i(0, 0, 100, 100))
+	tp.measure_grade(Rect2i(-500, -500, 1000, 1000))
 	VehicleSimulator.set_terrain(tp)
 	add_child(VehicleDebugOverlay.new())
 	add_child(preload("res://scripts/Vehicles/adapters/sim_test_controller.gd").new())
@@ -146,6 +160,8 @@ func _ready():
 	_overlay_material.shader = preload("res://shaders/overlay.gdshader")
 	_terrain_provider = tp
 	if _overlay_material:
+		_overlay_material.set_shader_parameter("sea_level", SEA_LEVEL)
+		_overlay_material.set_shader_parameter("contour_step", CONTOUR_STEP)
 		_overlay_material.set_shader_parameter("mud_wetness", tp.mud_wetness)
 		_overlay_material.set_shader_parameter("overlay_mode", int(current_overlay))
 	
@@ -194,6 +210,8 @@ func _process(_delta):
 			previewTile()
 	
 		_apply_build_stage_tool()
+	
+	_update_water_systems(_delta)
 	
 	if Global.build_stage == Global.BuildStage.READY:
 		if Input.is_action_just_pressed("select_1"):
@@ -619,7 +637,6 @@ func generate_chunk(chuck_x: int, chunk_y: int) -> void:
 	var start_x = chuck_x * chunk_size
 	var start_y = chunk_y * chunk_size
 	
-	# R = altitude, G = wetness (0..1), B = normalized slope (0..1)
 	var img := Image.create(chunk_size + 2, chunk_size + 2, false, Image.FORMAT_RGBAF)
 	var cell_m: float = float(Global.TILE_SIZE) / SimUnits.PX_PER_M
 	var k: float = _terrain_provider.height_scale_m / cell_m
@@ -636,7 +653,6 @@ func generate_chunk(chuck_x: int, chunk_y: int) -> void:
 			else:
 				altitude = get_altitude(wx, wy)
 			
-			# Exact same moisture & grade formulas as TileTerrainProvider._noise_info()
 			var wet: float = clampf((noise_moist.get_noise_2d(float(wx), float(wy)) + 0.1) / 0.9, 0.0, 1.0)
 			var gx: float = (get_altitude(float(wx) + 0.5, float(wy)) - get_altitude(float(wx) - 0.5, float(wy))) * k
 			var gy: float = (get_altitude(float(wx), float(wy) + 0.5) - get_altitude(float(wx), float(wy) - 0.5)) * k
@@ -668,37 +684,31 @@ func setBiome(x: int, y: int) -> float:
 	var temperature: float = base_temp + (1.0 - latitude) * 0.30 - max(altitude, 0.0) * 0.65
 	temperature += noise_temp.get_noise_2d(x + 4000, y + 4000) * 0.05
 
-	var river_here: bool = is_river(x, y, altitude)
+	var river_here: bool = is_river(x, y)
 
-	if altitude <= -0.10 or river_here:
+	var band: int = int(floor((altitude - SEA_LEVEL) / CONTOUR_STEP))
+
+	if altitude <= SEA_LEVEL or river_here:
 		if temperature < -0.50:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COLD_WATER_ATLAS)
 		else:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.WATER_ATLAS)
 		if river_here:
 			GridManager.astar.set_point_solid(coords, true)
-			return -0.12
-	elif altitude < -0.04:
+			return SEA_LEVEL - 0.02
+	elif band == 0:
+		if altitude < SEA_LEVEL + 0.015:
+			coastal_cells[coords] = true
 		if temperature < -0.45:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COLD_SAND_ATLAS)
 		else:
 			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SAND_ATLAS)
-	elif altitude >= 0.45:
-		if temperature < -0.10 or altitude >= 0.62:
-			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SNOW_ATLAS)
-		else:
-			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.MOUNTAIN_ATLAS)
-	elif altitude >= 0.32:
-		if temperature < -0.25:
-			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.TOUNDRA_ATLAS)
-		else:
-			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.MOUNTAIN_ATLAS)
+	elif band >= 14 or (band >= 12 and temperature < -0.15):
+		TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SNOW_ATLAS)
+	elif band >= 11:
+		TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.MOUNTAIN_ATLAS)
 	else:
-		if temperature < -0.42:
-			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SNOW_ATLAS)
-		elif temperature < -0.15:
-			TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.TOUNDRA_ATLAS)
-		elif moisture < 0.05:
+		if moisture < 0.08:
 			if _cell_rand(x, y, 1) <= 0.15:
 				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.GRASS_ALT_ATLAS)
 			else:
@@ -728,25 +738,170 @@ func placeOres(x: int, y: int, altitude: float) -> void:
 	elif altitude > 0.04 and noise_coal.get_noise_2d(x, y) > 0.32:
 		OreLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.COAL_ORE_ATLAS)
 
-func get_altitude(x: int, y: int) -> float:
-	var cont: float = noise_cont.get_noise_2d(x, y)
-	var detail: float = noise_alt.get_noise_2d(x, y) * 0.25
+func get_altitude(x: float, y: float) -> float:
+	var cont: float = noise_cont.get_noise_2d(x, y) * 0.72
+	var detail: float = noise_alt.get_noise_2d(x, y) * 0.14
 	var base_alt: float = cont + detail
 	
-	if base_alt > 0.05:
-		var ridge: float = noise_ridg.get_noise_2d(x, y)
-		var mountain_mask: float = clampf((base_alt - 0.05) / 0.35, 0.0, 1.0)
-		base_alt += (ridge * ridge) * 0.55 * mountain_mask
+	if base_alt > 0.08:
+		var ridge: float = 1.0 - abs(noise_ridg.get_noise_2d(x, y))
+		var sharp_ridge: float = pow(clampf(ridge, 0.0, 1.0), 5.0)
+		var mountain_mask: float = clampf((base_alt - 0.08) / 0.25, 0.0, 1.0)
+		base_alt += sharp_ridge * 0.58 * mountain_mask
 		
 	return base_alt
 
-func is_river(x: float, y: float, altitude: float) -> bool:
-	if altitude <= -0.11 or altitude >= 0.42:
-		return false
-	var river_dist: float = abs(noise_river.get_noise_2d(x, y * 0.5))
-	var width: float = 0.008 + clampf((0.35 - altitude) * 0.012, 0.0, 0.006)
-	return river_dist < width
+func is_river(x: int, y: int) -> bool:
+	return river_cells.has(Vector2i(x, y))
+
+func generate_rivers(river_count: int = 40, max_steps: int = 2000) -> void:
+	river_cells.clear()
+	river_bank_cells.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Global.world_seed + 500
+	var half_span: int = (world_size * chunk_size) / 2
 	
+	var wiggle_noise := FastNoiseLite.new()
+	wiggle_noise.seed = Global.world_seed + 777
+	wiggle_noise.frequency = 0.04
+	
+	var river_starts: Array[Vector2i] = []
+	const MIN_RIVER_SPACING: float = 160.0
+	
+	var attempts: int = 0
+	var spawned: int = 0
+	while spawned < river_count and attempts < river_count * 60:
+		attempts += 1
+		var search_range: int = 600 if spawned < 8 else half_span - 100
+		var start := Vector2i(
+			rng.randi_range(-search_range, search_range),
+			rng.randi_range(-search_range, search_range)
+		)
+		var alt: float = get_altitude(start.x, start.y)
+		if alt < 0.25:
+			continue
+		
+		# Keep river systems spread across the continent
+		var too_close: bool = false
+		for existing in river_starts:
+			if start.distance_to(existing) < MIN_RIVER_SPACING:
+				too_close = true
+				break
+		if too_close:
+			continue
+		
+		var path: Array[Vector2i] = _trace_river_path(start, max_steps, wiggle_noise)
+		if path.size() > 30:
+			spawned += 1
+			river_starts.append(start)
+			_carve_river_path(path)
+	
+	print("Rivers generated: %d (core: %d, seasonal banks: %d)" % [spawned, river_cells.size(), river_bank_cells.size()])
+
+func _trace_river_path(start: Vector2i, max_steps: int, wiggle_noise: FastNoiseLite) -> Array[Vector2i]:
+	var pos := Vector2(start)
+	var vel := Vector2.ZERO
+	var path: Array[Vector2i] = []
+	var reached_sea: bool = false
+	
+	for _step in range(max_steps):
+		var cell := Vector2i(roundi(pos.x), roundi(pos.y))
+		if path.is_empty() or path[-1] != cell:
+			path.append(cell)
+		
+		var current_alt: float = get_altitude(pos.x, pos.y)
+		if current_alt <= SEA_LEVEL - 0.005:
+			if _is_big_sea(cell, 1500):
+				reached_sea = true
+				break
+		
+		var gx: float = get_altitude(pos.x + 6.0, pos.y) - get_altitude(pos.x - 6.0, pos.y)
+		var gy: float = get_altitude(pos.x, pos.y + 6.0) - get_altitude(pos.x, pos.y - 6.0)
+		var downhill := Vector2(-gx, -gy)
+		
+		var target_dir: Vector2
+		if downhill.length_squared() < 0.000005 or current_alt <= -0.09:
+			if vel == Vector2.ZERO:
+				break
+			target_dir = vel
+		else:
+			downhill = downhill.normalized()
+			var perp := Vector2(-downhill.y, downhill.x)
+			var wiggle: float = wiggle_noise.get_noise_2d(pos.x, pos.y) * 0.55
+			target_dir = (downhill + perp * wiggle).normalized()
+		
+		vel = target_dir if vel == Vector2.ZERO else vel.lerp(target_dir, 0.25).normalized()
+		pos += vel * 0.5
+	
+	if reached_sea:
+		return path
+	var empty: Array[Vector2i] = []
+	return empty
+
+func _carve_river_path(path: Array[Vector2i]) -> void:
+	for p in path:
+		var p_alt: float = get_altitude(p.x, p.y)
+		var r: int = 1 if p_alt > 0.15 else 2
+		var flood_r: int = r + 1
+		for ox in range(-flood_r, flood_r + 1):
+			for oy in range(-flood_r, flood_r + 1):
+				var dist_sq: int = ox * ox + oy * oy
+				var c := Vector2i(p.x + ox, p.y + oy)
+				if dist_sq <= r * r + 1:
+					river_cells[c] = true
+				elif dist_sq <= flood_r * flood_r + 1 and not river_cells.has(c):
+					river_bank_cells[c] = true
+
+func _update_water_systems(delta: float) -> void:
+	_tide_time += delta
+	tide_level = sin(_tide_time * 0.25) * 0.015
+	var high_tide: bool = tide_level > 0.008
+	if high_tide != _last_tide_high:
+		_last_tide_high = high_tide
+		for coords in coastal_cells:
+			if TerrainLayer.get_cell_source_id(coords) == -1:
+				continue
+			if high_tide:
+				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.WATER_ATLAS)
+			else:
+				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.SAND_ATLAS)
+	
+	var month: int = Global.get("current_month") if Global.get("current_month") != null else 1
+	if month != _last_month:
+		_last_month = month
+		var melt_season: bool = month >= 4 and month <= 8 # April–August
+		for coords in river_bank_cells:
+			if TerrainLayer.get_cell_source_id(coords) == -1:
+				continue
+			if river_cells.has(coords) or coastal_cells.has(coords):
+				continue
+			if melt_season:
+				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.WATER_ATLAS)
+				GridManager.astar.set_point_solid(coords, true)
+			else:
+				TerrainLayer.set_cell(coords, Tiles.TERAIN_SOURCE, Tiles.GRASS_ATLAS)
+				GridManager.astar.set_point_solid(coords, false)
+
+func _is_big_sea(start: Vector2i, min_tiles: int = 1500) -> bool:
+	var queue: Array[Vector2i] = [start]
+	var visited: Dictionary = {start: true}
+	var head: int = 0
+	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
+		if visited.size() >= min_tiles:
+			return true
+		for d in dirs:
+			var np: Vector2i = cur + d
+			if visited.has(np):
+				continue
+			if get_altitude(np.x, np.y) <= SEA_LEVEL:
+				visited[np] = true
+				queue.append(np)
+	return false
+
 func between(val : float, start: float, end: float) -> bool:
 	if val >= start and val < end:
 		return true

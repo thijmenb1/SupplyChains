@@ -3,9 +3,10 @@ class_name TileTerrainProvider
 
 var terrain_layer: TileMapLayer
 var road_layer: TileMapLayer
+var altitude_func: Callable
 var noise_alt: Noise
 var noise_moist: Noise
-var height_scale_m: float = 6.0
+var height_scale_m: float = 100.0
 var mud_wetness: float = 0.8
 var max_grade: float = 0.15
 
@@ -69,16 +70,24 @@ func _noise_info(cell: Vector2i) -> Vector3:
 	var gx: float = 0.0
 	var gy: float = 0.0
 	var wet: float = 0.0
-	if noise_alt != null:
+	
+	if altitude_func.is_valid() or noise_alt != null:
 		var cell_m: float = float(Global.TILE_SIZE) / SimUnits.PX_PER_M
 		var x: float = float(cell.x)
 		var y: float = float(cell.y)
 		var k: float = height_scale_m / cell_m
-		gx = (noise_alt.get_noise_2d(x + 0.5, y) - noise_alt.get_noise_2d(x - 0.5, y)) * k
-		gy = (noise_alt.get_noise_2d(x, y + 0.5) - noise_alt.get_noise_2d(x, y - 0.5)) * k
+		
+		if altitude_func.is_valid():
+			gx = (altitude_func.call(x + 0.5, y) - altitude_func.call(x - 0.5, y)) * k
+			gy = (altitude_func.call(x, y + 0.5) - altitude_func.call(x, y - 0.5)) * k
+		else:
+			gx = (noise_alt.get_noise_2d(x + 0.5, y) - noise_alt.get_noise_2d(x - 0.5, y)) * k
+			gy = (noise_alt.get_noise_2d(x, y + 0.5) - noise_alt.get_noise_2d(x, y - 0.5)) * k
+			
 		var g := Vector2(gx, gy).limit_length(max_grade)
 		gx = g.x
 		gy = g.y
+		
 	if noise_moist != null:
 		wet = clampf((noise_moist.get_noise_2d(float(cell.x), float(cell.y)) + 0.1) / 0.9, 0.0, 1.0)
 	var info := Vector3(gx, gy, wet)
