@@ -14,14 +14,14 @@ func refresh_trailer_ui():
 	for child in vbox.get_children():
 		child.queue_free()
 	
-	for instance in Global.garage["flatbedTrailer"]:
+	for instance in VehicleManager.garage["flatbedTrailer"]:
 		var new_card = VEHICLE_TILE_SCENE.instantiate()
 		new_card.VehicleInstance = instance
 		new_card.TowingVehicle = TowingVehicle
 		print(new_card.TowingVehicle)
 		vbox.add_child(new_card)
 	
-	for instance in Global.garage["bulkTrailer"]:
+	for instance in VehicleManager.garage["bulkTrailer"]:
 		var new_card = VEHICLE_TILE_SCENE.instantiate()
 		new_card.VehicleInstance = instance
 		new_card.TowingVehicle = TowingVehicle

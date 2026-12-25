@@ -5,9 +5,11 @@ var building_solid_cells: Dictionary = {}
 var road_colors: Dictionary = {}
 var terrain_provider: TileTerrainProvider
 
+var occupied_base_tiles: Dictionary
+var baseTiles : Array[Vector2i] = []
+
 const ROAD_WEIGHT_THRESHOLD: float = 3.0
 var astar := AStarGrid2D.new()
-
 
 func setup_astar_grid(width_tiles: int, heigth_tiles: int) -> void:
 	astar.region = Rect2i(-width_tiles / 2, -heigth_tiles / 2, width_tiles, heigth_tiles)
@@ -15,7 +17,7 @@ func setup_astar_grid(width_tiles: int, heigth_tiles: int) -> void:
 	astar.offset = Vector2(Global.TILE_SIZE / 2.0, Global.TILE_SIZE / 2.0)
 	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()
 
 func set_terrain_provider(tp: TileTerrainProvider) -> void:
@@ -170,3 +172,32 @@ func paved_connected(from_cells: Array[Vector2i], to_cells: Dictionary) -> bool:
 			visited[n] = true
 			queue.append(n)
 	return false
+
+func penalize_rutted_cell(cell: Vector2i, rut_depth: float) -> void:
+	if not astar.is_in_boundsv(cell) or astar.is_point_solid(cell):
+		return
+	var current_w: float = astar.get_point_weight_scale(cell)
+	if current_w <= ROAD_WEIGHT_THRESHOLD:
+		return
+	var rut_penalty: float = 1.0 + rut_depth * 18.0
+	astar.set_point_weight_scale(cell, maxf(current_w, 1.8 * rut_penalty))
+
+func get_free_base_tile() -> Vector2i:
+	for tile in baseTiles:
+		if not occupied_base_tiles.has(tile):
+			return tile
+	return Vector2i(-1,-1)
+
+func has_free_base_tile()-> bool:
+	return get_free_base_tile() != Vector2i(-1,-1)
+
+func get_building_stamp(building_type: String) -> Array:
+	if building_type == "" or Global.BUILDING_DEFS[building_type]["tile"] == null: return []
+	var def: Dictionary = Global.BUILDING_DEFS[building_type]
+	var base_atlas: Vector2i = def["tile"]
+	var size: Vector2i = def["size"]
+	var stamp: Array = []
+	for x in range(size.x):
+		for y in range(size.y):
+			stamp.append({"offset": Vector2i(x,y), "atlas": base_atlas + Vector2i(x,y)})
+	return stamp

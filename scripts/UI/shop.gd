@@ -38,7 +38,7 @@ var vehicleValues: VehicleData
 func _process(_delta):
 	if selectedVehicle != uiMain.selectedVehicle:
 		selectedVehicle = uiMain.selectedVehicle
-		vehicleValues = Global.getVehicleProperties(selectedVehicle)
+		vehicleValues = VehicleManager.getVehicleProperties(selectedVehicle)
 		setVehiclePorperties()
 		updateVisuals()
 
@@ -102,19 +102,19 @@ func _seting_stat_card():
 		stat_card_5.visible = false
 
 func _on_buy_button_pressed():
-	if not Global.has_free_base_tile():
+	if not GridManager.has_free_base_tile():
 		return
 	
 	if Global.pay_cost(60.0):
-		Global.spawn_vehicle(selectedVehicle)
+		VehicleManager.spawn_vehicle(selectedVehicle)
 		gargage.refresh_garage_ui()
 		trailerUI.refresh_trailer_ui()
 
 func _on_finance_button_pressed():
-	if not Global.has_free_base_tile():
+	if not GridManager.has_free_base_tile():
 		return
 	
 	if Global.addDebt(60.0):
-		Global.spawn_vehicle(selectedVehicle)
+		VehicleManager.spawn_vehicle(selectedVehicle)
 		gargage.refresh_garage_ui()
 		trailerUI.refresh_trailer_ui()

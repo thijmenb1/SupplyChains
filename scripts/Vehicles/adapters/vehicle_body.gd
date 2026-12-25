@@ -7,6 +7,8 @@ class_name VehicleBody
 @onready var pathDebugLine: Line2D = $PathDebugLine
 @onready var front_left_wheel: Node2D = $VehicleSprite/frontLeftTireSprite
 @onready var front_right_wheel: Node2D = $VehicleSprite/frontRightTireSprite
+@onready var blade: Node2D = $VehicleSprite/Blade
+@onready var upperhouse: Node2D = $VehicleSprite/TurretPivot
 
 @export var use_sim_physics: bool = true
 const LEGACY_TYPES: Array[String] = []
@@ -25,14 +27,14 @@ var parked: bool = false
 var drivetrain: DrivetrainComponent
 var attachments: AttachmentComponent
 var cargo: CargoComponent
-var movement: PathMovementComponent
+var movement: VehicleController
 var articulation: ArticulationComponent
 
 func _ready():
 	vehicleID = vehicleType + "*" + str(vehicleNumber)
 	VehicleManager.register_vehicle(vehicleID, self)
 	
-	vehicleSpecs = Global.getVehicleProperties(vehicleType)
+	vehicleSpecs = VehicleManager.getVehicleProperties(vehicleType)
 	if vehicleSpecs == null:
 		push_error("Vehicle type is not supported " + str(vehicleType))
 		return
@@ -54,6 +56,10 @@ func _setup_sprite() -> void:
 	if vehicleType != "valtra_s416" and vehicleType != "ford_7810":
 		front_left_wheel.visible = false
 		front_right_wheel.visible = false
+	if vehicleType != "Volvo_EC300DL":
+		upperhouse.visible = false
+	if vehicleType != "Komatsu_D65PXI":
+		blade.visible = false
 	if animatedSprite.sprite_frames.has_animation(vehicleType):
 		animatedSprite.play(vehicleType)
 
@@ -84,11 +90,6 @@ func _build_components() -> void:
 		add_child(cargo)
 		cargo.setup(self, vehicleSpecs.transport)
 		cargo.cargo_changed.connect(update_cargo_sprite)
-	
-	if vehicleSpecs.dimensions != null and drivetrain != null:
-		movement = PathMovementComponent.new()
-		add_child(movement)
-		movement.setup(self, vehicleSpecs.dimensions, vehicleSpecs.mobility, drivetrain, attachments, front_left_wheel, front_right_wheel, pathDebugLine)
 
 	if vehicleSpecs.dimensions != null and vehicleSpecs.dimensions.articulated:
 		articulation = ArticulationComponent.new()
@@ -105,8 +106,6 @@ func get_total_weight() -> float:
 	return weight
 
 func _physics_process(delta: float) -> void:
-	if sim != null:
-		return
 	if movement:
 		movement.tick(delta * Global.speed_tier)
 
@@ -127,6 +126,9 @@ func _setup_sim() -> void:
 	driver.setup(sim)
 	driver.max_speed = float(vehicleSpecs.mobility.vehicle_speed) * SimUnits.KMH_TO_MS
 	driver.needs_help.connect(func() -> void: print("%s is stuck and needs help" % vehicleID))
+	movement = VehicleController.new()
+	add_child(movement)
+	movement.setup(self, driver, attachments)
 	VehicleSimulator.register(self)
 	if cargo != null:
 		cargo.cargo_changed.connect(_sync_cargo_to_sim)
@@ -139,9 +141,6 @@ func apply_sim_state(elapsed: float) -> void:
 	_applied_pos = global_position
 	_applied_rot = rotation
 	velocity = SimUnits.vec_m_to_px(sim.get_world_velocity())
-	if movement != null:
-		movement.current_speed = sim.u * SimUnits.PX_PER_M
-		movement.is_reversing = sim.is_reversing()
 	if front_left_wheel != null:
 		front_left_wheel.rotation = sim.wheels[0].steer_angle
 		front_right_wheel.rotation = sim.wheels[1].steer_angle
@@ -168,7 +167,7 @@ func sim_drive_to(world_px: Vector2) -> void:
 	var to_cell: Vector2i = Vector2i((world_px / Global.TILE_SIZE).floor())
 	var pts: Array[Vector2] = []
 	pts.assign(GridManager.get_point_path_open_ends(from_cell, to_cell))
-	pts = Global.smooth_path_corners(pts, Global.ON_ROAD_CHAMFER_DISTANCE)
+	pts = RouteManager.smooth_path_corners(pts, RouteManager.ON_ROAD_CHAMFER_DISTANCE)
 	driver.set_path_px(pts)
 
 func _on_second_passed() -> void:
@@ -177,8 +176,6 @@ func _on_second_passed() -> void:
 
 func _on_out_of_fuel() -> void:
 	velocity = Vector2.ZERO
-	if movement:
-		movement.current_speed = 0.0
 	if driver != null:
 		driver.stop()
 	Global.show_popup("%s_%s is out of fuel!" % [vehicleType, vehicleNumber])

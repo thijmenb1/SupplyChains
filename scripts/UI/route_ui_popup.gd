@@ -6,7 +6,7 @@ extends Panel
 var _last_signature: String = ""
 
 func _process(_delta):
-	var sig := str(Global.routes.size()) + ":" + str(Global.active_route_count()) + ":" + str(Global.routes_revision)
+	var sig := str(RouteManager.routes.size()) + ":" + str(RouteManager.active_route_count()) + ":" + str(RouteManager.routes_revision)
 	if sig != _last_signature:
 		_last_signature = sig
 		_populate_routes_dropdown()
@@ -14,10 +14,10 @@ func _process(_delta):
 func _populate_routes_dropdown() -> void:
 	var previous_id := RouteDropdown.get_selected_id()
 	RouteDropdown.clear()
-	for i in Global.routes.size():
-		if Global.routes[i].is_empty():
+	for i in RouteManager.routes.size():
+		if RouteManager.routes[i].is_empty():
 			continue
-		RouteDropdown.add_item(Global.get_route_display_name(i), i)
+		RouteDropdown.add_item(RouteManager.get_route_display_name(i), i)
 	
 	var idx := RouteDropdown.get_item_index(previous_id)
 	if idx != -1:

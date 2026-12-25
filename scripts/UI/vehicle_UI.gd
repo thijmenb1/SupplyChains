@@ -26,7 +26,7 @@ func _process(_delta: float) -> void:
 	var vehicle_split = Global.vehicle_ui_selected.split("*")
 	var vehicle_type = vehicle_split[0]
 	var _vehicle_number = vehicle_split[1]
-	var vehicle_specs: VehicleData = Global.getVehicleProperties(vehicle_type)
+	var vehicle_specs: VehicleData = VehicleManager.getVehicleProperties(vehicle_type)
 	var vehicle_values: Dictionary = VehicleManager.get_vehicle_specs(Global.vehicle_ui_selected)
 		
 	NameLabel.text = vehicle_specs.general.vehicle_name
@@ -44,7 +44,7 @@ func _process(_delta: float) -> void:
 
 	if attatchment != null:
 		progressbar2.visible = true
-		var att_specs: VehicleData = Global.getVehicleProperties(attatchment.vehicleType)
+		var att_specs: VehicleData = VehicleManager.getVehicleProperties(attatchment.vehicleType)
 		progressbar2.max_value = att_specs.transport.cargo_volume_capacity
 		progressbar2.value = attatchment.cargo.cargoVolume
 		progressText2.text = str(int(attatchment.cargo.cargoVolume))

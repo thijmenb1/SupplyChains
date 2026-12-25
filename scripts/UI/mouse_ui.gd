@@ -23,7 +23,7 @@ func _process(_delta):
 	Label_entety.text = TextString
 	if selectedVehicle != uiMain.selectedVehicle && selectedVehicle != null:
 		selectedVehicle = uiMain.selectedVehicle
-		selectedVehicleStats = Global.getVehicleProperties(selectedVehicle)
+		selectedVehicleStats = VehicleManager.getVehicleProperties(selectedVehicle)
 	update_text()
 	
 func update_text() -> void:

@@ -21,7 +21,7 @@ func _ready() -> void:
 		VehicleType = VehicleInstance.vehicleType
 		VehicleNumber = VehicleInstance.vehicleNumber
 	
-	vehicleSpecs = Global.getVehicleProperties(VehicleType)
+	vehicleSpecs = VehicleManager.getVehicleProperties(VehicleType)
 	
 	var isTrailer = bool(vehicleSpecs.general.is_trailer)
 

@@ -107,11 +107,11 @@ func _collect_state() -> Dictionary:
 		factories_out.append(f.to_dict())
 	
 	var sites_out: Array = []
-	for s in Global.construction_sites:
+	for s in ConstructionManager.sites:
 		sites_out.append(s.to_dict())
 	
 	var routes_out: Array = []
-	for r in Global.routes:
+	for r in RouteManager.routes:
 		if r.is_empty():
 			routes_out.append({})
 		else:
@@ -123,8 +123,8 @@ func _collect_state() -> Dictionary:
 			})
 	
 	var vehicle_out: Array = []
-	for type in Global.garage:
-		for v in Global.garage[type]:
+	for type in VehicleManager.garage:
+		for v in VehicleManager.garage[type]:
 			if is_instance_valid(v):
 				vehicle_out.append(_vehicle_to_dict(v))
 	return {
@@ -133,8 +133,8 @@ func _collect_state() -> Dictionary:
 		"debt": Global.debt,
 		"trade_orders": Global.trade_orders,
 		"next_order_id": TradeSystem.next_order_id,
-		"base_tiles": Global.baseTiles,
-		"occupied_base_tiles": Global.occupied_base_tiles,
+		"base_tiles": GridManager.baseTiles,
+		"occupied_base_tiles": GridManager.occupied_base_tiles,
 		"baseBuild": Global.baseBuild,
 		"build_stage": Global.build_stage,
 		"starter_vehicles_spawned": Global.starter_vehicles_spawned,
@@ -152,6 +152,8 @@ func _collect_state() -> Dictionary:
 		"construction_sites": sites_out,
 		"routes": routes_out,
 		"vehicles": vehicle_out,
+		"road_network": Global.road_network.to_dict() if Global.road_network else {},
+		"GroundDeformation": Global.ground_deformation.to_dict() if Global.ground_deformation else {},
 	}
 	
 func _collect_road_cells() -> Array:
@@ -167,7 +169,7 @@ func _building_ref(b) -> Dictionary:
 	if b is FactoryInstance:
 		return {"t": "factory", "pos": b.grid_pos}
 	if b is ConstructionSite:
-		return {"t": "site", "pos": b.grid_pos}
+		return {"t": "site", "pos": b.anchor}
 	return {}
 	
 func _vehicle_to_dict(v) -> Dictionary:
@@ -197,23 +199,25 @@ func _vehicle_to_dict(v) -> Dictionary:
 func _reset_runtime_state() -> void:
 	for f in Global.factorys.duplicate():
 		GridManager.remove_building(f.grid_pos, f.size)
-	for s in Global.construction_sites.duplicate():
+	for s in ConstructionManager.sites.duplicate():
 		GridManager.remove_from_cells(s.cells)
 	Global.factorys.clear()
-	Global.construction_sites.clear()
-	Global.routes.clear()
+	ConstructionManager.sites.clear()
+	RouteManager.routes.clear()
 	Global.airstrips.clear()
 	Global.occupied_airstrips.clear()
 	Global.taxiways.clear()
-	Global.baseTiles.clear()
-	Global.occupied_base_tiles.clear()
-	for type in Global.garage:
-		Global.garage[type] = []
+	GridManager.baseTiles.clear()
+	GridManager.occupied_base_tiles.clear()
+	for type in VehicleManager.garage:
+		VehicleManager.garage[type] = []
 	VehicleManager.vehicles.clear()
 	GridManager.road_colors.clear()
 	Global.trade_orders.clear()
 	TradeSystem.next_order_id = 0
 	TradeSystem._planes.clear()
+	if Global.ground_deformation:
+		Global.ground_deformation.clear()
 	
 	
 func apply_pending_load() -> void:
@@ -226,8 +230,8 @@ func apply_pending_load() -> void:
 	Global.debt = s.get("debt", 0.0)
 	Global.trade_orders.assign(s.get("trade_orders", []))
 	TradeSystem.next_order_id = s.get("next_order_id", 0)
-	Global.baseTiles.assign(s.get("base_tiles", []))
-	Global.occupied_base_tiles = s.get("occupied_base_tiles", {})
+	GridManager.baseTiles.assign(s.get("base_tiles", []))
+	GridManager.occupied_base_tiles = s.get("occupied_base_tiles", {})
 	Global.baseBuild = s.get("baseBuild", false)
 	Global.build_stage = s.get("build_stage", Global.build_stage)
 	Global.starter_vehicles_spawned = s.get("starter_vehicles_spawned", false)
@@ -239,6 +243,10 @@ func apply_pending_load() -> void:
 	Global.taxiways.assign(s.get("taxiways", []))
 	Global.elapsed_game_seconds = s.get("elapsed_game_seconds", Global.elapsed_game_seconds)
 	Global.set_speed_index(s.get("speed_index", 1))
+	if Global.road_network:
+		Global.road_network.from_dict(s.get("road_network", {}))
+	if Global.ground_deformation:
+		Global.ground_deformation.from_dict(s.get("ground_deformation", {}))
 	
 	GridManager.road_colors.merge(s.get("road_colors", {}), true)
 	for e in s.get("road_cells", []):
@@ -260,42 +268,42 @@ func apply_pending_load() -> void:
 		if f != null:
 			f.apply_dict(d)
 			if Global.road_layer:
-				for cell in Global.get_building_stamp(f.factory_type):
+				for cell in GridManager.get_building_stamp(f.factory_type):
 					Global.road_layer.set_cell(f.grid_pos + cell["offset"], Tiles.ROAD_SOURCE, cell["atlas"])
 	
 	for d in s.get("construction_sites", []):
-		Global.restore_construction_site(ConstructionSite.from_dict(d))
+		ConstructionManager.restore_construction_site(ConstructionSite.from_dict(d))
 	
-	Global.routes.clear()
+	RouteManager.routes.clear()
 	var seen_construction: Dictionary = {}
 	for r in s.get("routes", []):
 		var src = _resolve_ref(r.get("source", {}))
 		var dst = _resolve_ref(r.get("destination", {}))
 		if r.is_empty() or src == null or dst == null:
-			Global.routes.append({})
+			RouteManager.routes.append({})
 			continue
 		var route: Dictionary = {"source": src, "destination": dst, "resource": r["resource"]}
 		var c_type: String = r.get("construction_type", "")
 		if c_type == "" and dst is ConstructionSite:
 			var legacy_type: String = Global.getCargoProperties(r["resource"]).get("type", "")
-			if Global.CONSTRUCTION_ROUTE_TYPES.has(legacy_type):
+			if ConstructionManager.CONSTRUCTION_ROUTE_TYPES.has(legacy_type):
 				c_type = legacy_type
 			else:
-				Global.routes.append({})
+				RouteManager.routes.append({})
 				continue
 		if c_type != "":
 			if seen_construction.has(c_type):
-				Global.routes.append({})
+				RouteManager.routes.append({})
 				continue
 			seen_construction[c_type] = true
 			route["construction_type"] = c_type
-		Global.routes.append(route)
+		RouteManager.routes.append(route)
 	
-	Global.routes_revision += 1
-	Global.update_path_reachability()
-	Global._retarget_construction_routes()
-	Global.generate_route()
-	Global._routes_dirty = false
+	RouteManager.routes_revision += 1
+	RouteManager.update_path_reachability()
+	RouteManager._retarget_construction_routes()
+	RouteManager.generate_route()
+	RouteManager._routes_dirty = false
 	
 	_restore_vehicles(s.get("vehicles", []))
 
@@ -304,8 +312,8 @@ func _resolve_ref(ref: Dictionary):
 		"factory":
 			return Global.get_factory_at(ref["pos"])
 		"site":
-			for site in Global.construction_sites:
-				if site.grid_pos == ref["pos"]:
+			for site in ConstructionManager.sites:
+				if site.anchor == ref["pos"]:
 					return site
 	return null
 	
@@ -349,7 +357,7 @@ func _restore_vehicles(list: Array) -> void:
 		var d: Dictionary = p[1]
 		if v is VehicleBody and v.movement != null:
 			var idx: int = d.get("route_index", -1)
-			if idx >= 0 and idx < Global.routes.size() and not Global.routes[idx].is_empty():
+			if idx >= 0 and idx < RouteManager.routes.size() and not RouteManager.routes[idx].is_empty():
 				v.movement.assign_route(idx)
 			elif d.has("mining"):
 				v.movement.mining_from_dict(d["mining"])

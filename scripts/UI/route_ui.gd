@@ -31,8 +31,8 @@ func _process(_delta):
 	
 	_last_source_id = source.get_selected_id()
 	
-	if TileVbox.get_child_count() != Global.active_route_count() or _last_routes_revision != Global.routes_revision:
-		_last_routes_revision = Global.routes_revision
+	if TileVbox.get_child_count() != RouteManager.active_route_count() or _last_routes_revision != RouteManager.routes_revision:
+		_last_routes_revision = RouteManager.routes_revision
 		_route_view_update()
 
 func _populate_source_dropdown():
@@ -114,14 +114,14 @@ func _on_create_route_gui_input(event):
 				"resource": String(resource.get_item_metadata(resource.get_selected())),
 			})
 		Global.routes_revision += 1
-		Global.mark_routes_dirty()
+		RouteManager.mark_dirty()
 
 func _route_view_update():
 	for child in TileVbox.get_children():
 		child.queue_free()
 	
-	for i in Global.routes.size():
-		if Global.routes[i].is_empty():
+	for i in RouteManager.routes.size():
+		if RouteManager.routes[i].is_empty():
 			continue
 		var new_card = ROUTE_TILE_SCENE.instantiate()
 		new_card.number = i + 1

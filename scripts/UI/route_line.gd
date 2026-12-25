@@ -6,14 +6,14 @@ var path_points: PackedVector2Array
 var color: Color
 
 func _process(_delta):
-	if route_index < 0 or route_index >= Global.routes.size() or Global.routes[route_index].is_empty():
+	if route_index < 0 or route_index >= RouteManager.routes.size() or RouteManager.routes[route_index].is_empty():
 		queue_free()
 		return
-	if Global.routes[route_index].get("Offroad_route", null) != null && road_mode == "offroad":
-		path_points = Global.routes[route_index]["Offroad_route"]
+	if RouteManager.routes[route_index].get("Offroad_route", null) != null && road_mode == "offroad":
+		path_points = RouteManager.routes[route_index]["Offroad_route"]
 		queue_redraw()
-	elif Global.routes[route_index].get("Onroad_route", null) != null && road_mode == "onroad":
-		path_points = Global.routes[route_index]["Onroad_route"]
+	elif RouteManager.routes[route_index].get("Onroad_route", null) != null && road_mode == "onroad":
+		path_points = RouteManager.routes[route_index]["Onroad_route"]
 		queue_redraw()
 
 func _draw():

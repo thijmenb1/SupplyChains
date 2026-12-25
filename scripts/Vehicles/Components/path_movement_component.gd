@@ -120,7 +120,7 @@ func start_docking_job(factory: FactoryInstance, purpose: String) -> bool:
 		var data: Dictionary = factory.paths[key]
 		if not can_go_offroad and not data.get("reachable", false):
 			continue
-		var corridor_tile: Vector2i = Global._corridor_tile_for_path_data(data)
+		var corridor_tile: Vector2i = RouteManager._corridor_tile_for_path_data(data)
 		var dist: float = vehicle.global_position.distance_to(Vector2(corridor_tile) * Global.TILE_SIZE)
 		if dist < best_dist:
 			best_dist = dist
@@ -449,7 +449,7 @@ func _maybe_start_return_to_base() -> void:
 	navigate_to_tile(home_tile)
 
 func _handel_route_arrival() -> void:
-	var route_data: Dictionary = Global.routes[assigned_route_index]
+	var route_data: Dictionary = RouteManager.routes[assigned_route_index]
 	if route_stage == ROUTE_STAGE.TO_DEST:
 		var unload_dock: Dictionary = route_data["unload_dock"]
 		if unload_dock.is_empty():
@@ -503,7 +503,7 @@ func _begin_staging(dock_data: Dictionary) -> void:
 
 func _start_middle_leg(forward: bool) -> void:
 	route_stage = ROUTE_STAGE.TO_DEST if forward else ROUTE_STAGE.TO_SOURCE
-	var route_data: Dictionary = Global.routes[assigned_route_index]
+	var route_data: Dictionary = RouteManager.routes[assigned_route_index]
 	var can_go_offroad: bool = float(mobility.offroad_capability) > 0.6
 	var middle_path: Array = route_data.get("Onroad_route", []) if not can_go_offroad else route_data.get("Offroad_route", [])
 	if can_go_offroad and middle_path.is_empty():
@@ -527,11 +527,11 @@ func assign_route(route_index: int) -> void:
 	if route_index == -1:
 		return
 	clear_mine()
-	var route_data: Dictionary = Global.routes[route_index]
+	var route_data: Dictionary = RouteManager.routes[route_index]
 	var dock_data: Dictionary = route_data.get("load_dock", {})
 	if dock_data.is_empty():
-		Global.mark_routes_dirty()
-		route_data = Global.routes[route_index]
+		RouteManager.mark_dirty()
+		route_data = RouteManager.routes[route_index]
 		dock_data = route_data.get("load_dock", {})
 	route_stage = ROUTE_STAGE.TO_SOURCE
 	if dock_data.is_empty():
@@ -580,7 +580,7 @@ func navigate_to_tile(destination_tile: Vector2i) -> void:
 		current_path = _get_road_only_path(current_tile, destination_tile)
 		if current_path.is_empty():
 			current_path.assign(GridManager.get_point_path_open_ends(current_tile, destination_tile))
-	current_path = Global.smooth_path_corners(current_path, Global.ON_ROAD_CHAMFER_DISTANCE)
+	current_path = RouteManager.smooth_path_corners(current_path, RouteManager.ON_ROAD_CHAMFER_DISTANCE)
 	path_index = 0
 	update_debug_path_line()
 
@@ -696,7 +696,7 @@ func _get_cargo_component() -> CargoComponent:
 	return null
 
 func _handle_route_transfer() -> void:
-	var route_data: Dictionary = Global.routes[assigned_route_index]
+	var route_data: Dictionary = RouteManager.routes[assigned_route_index]
 	var resource: String = route_data["resource"]
 	var cargo_component := _get_cargo_component()
 	if cargo_component == null:
@@ -762,13 +762,13 @@ func assign_mine(mine: FactoryInstance, discard_on_fail: bool = false) -> bool:
 	
 	if not _start_mining(mine):
 		if discard_on_fail:
-			Global.remove_factory(mine)
-		if previos_mine != null and previos_mine != mine and Global.factorys.has(previos_mine):
+			FactoryManager.remove_factory(mine)
+		if previos_mine != null and previos_mine != mine and FactoryManager.factorys.has(previos_mine):
 			_start_mining(previos_mine)
 		return false
 	
 	if previos_mine != null and previos_mine != mine and Global.factorys.has(previos_mine) and not Global.is_mine_in_use(previos_mine, vehicle):
-		Global.remove_factory(previos_mine)
+		FactoryManager.remove_factory(previos_mine)
 	return true
 
 func _start_mining(mine: FactoryInstance) -> bool:
@@ -827,7 +827,7 @@ func _tick_digging(delta: float) -> void:
 	vehicle.velocity = Vector2.RIGHT.rotated(vehicle.rotation) * current_speed * Global.speed_tier
 	vehicle.move_and_slide()
 	
-	if assigned_mine == null or not Global.factorys.has(assigned_mine):
+	if assigned_mine == null or not FactoryManager.factorys.has(assigned_mine):
 		clear_mine()
 		return
 	if drivetrain.fuel <= 0.0 or vehicle.parked:
@@ -839,21 +839,21 @@ func _tick_digging(delta: float) -> void:
 		assigned_mine.mine_resource(bucket, MINE_OUTPUT_LIMIT)
 
 func _transform_into_factory(factory_type: String, grid_pos: Vector2i) -> void:
-	var def: Dictionary = Global.BUILDING_DEFS.get(factory_type, {})
+	var def: Dictionary = FactoryManager.BUILDING_DEFS.get(factory_type, {})
 	var size: Vector2i = def.get("size", Vector2i.ONE)
 
 	if not GridManager.can_place_building(grid_pos, size):
 		Global.show_popup("Cannot deploy factory: Position %s is blocked!" % grid_pos)
 		return
 
-	var new_factory = Global.create_factory(factory_type, grid_pos)
+	var new_factory = FactoryManager.create_factory(factory_type, grid_pos)
 
-	if Global.road_layer and Global.has_method("get_building_stamp"):
-		for cell in Global.get_building_stamp(factory_type):
+	if Global.road_layer and GridManager.has_method("get_building_stamp"):
+		for cell in GridManager.get_building_stamp(factory_type):
 			Global.road_layer.set_cell(grid_pos + cell["offset"], Tiles.ROAD_SOURCE, cell["atlas"])
 
 	if vehicle:
-		var list: Array = Global.garage.get(vehicle.vehicleType, [])
+		var list: Array = VehicleManager.garage.get(vehicle.vehicleType, [])
 		list.erase(vehicle)
 		
 		if VehicleManager.has_method("unregister_vehicle"):
@@ -873,7 +873,7 @@ func mining_to_dict() -> Dictionary:
 func mining_from_dict(d: Dictionary) -> void:
 	if d.is_empty():
 		return
-	var mine := Global.get_factory_at(d["mine_pos"])
+	var mine := FactoryManager.get_factory_at(d["mine_pos"])
 	if mine == null or mine.factory_type != "mine":
 		return
 	if d["state"] == MINING_STATE.DIGGING:

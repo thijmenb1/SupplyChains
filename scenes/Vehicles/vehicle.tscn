@@ -6,13 +6,9 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_pu4i8"]
 size = Vector2(13, 24)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_7oyyx"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_cnnbb"]
 atlas = ExtResource("2_cqc5i")
-region = Rect2(28, 0, 17, 25)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_6gcpt"]
-atlas = ExtResource("2_cqc5i")
-region = Rect2(0, 108, 11, 37)
+region = Rect2(30, 0, 13, 23)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e2g1l"]
 atlas = ExtResource("2_cqc5i")
@@ -77,6 +73,10 @@ region = Rect2(165, 108, 11, 37)
 [sub_resource type="AtlasTexture" id="AtlasTexture_wmfnl"]
 atlas = ExtResource("2_cqc5i")
 region = Rect2(176, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6gcpt"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(0, 108, 11, 37)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_tvtne"]
 atlas = ExtResource("2_cqc5i")
@@ -166,16 +166,13 @@ region = Rect2(0, 27, 13, 24)
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_7oyyx")
+"texture": SubResource("AtlasTexture_cnnbb")
 }],
 "loop": 1,
 "name": &"Komatsu_D65PXI",
 "speed": 0.0
 }, {
 "frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_6gcpt")
-}, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_e2g1l")
 }, {
@@ -223,6 +220,9 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_wmfnl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6gcpt")
 }],
 "loop": 1,
 "name": &"Volvo_EC300DL",
@@ -356,6 +356,123 @@ animations = [{
 atlas = ExtResource("2_cqc5i")
 region = Rect2(14, 44, 3, 7)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_eoxji"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(28, 24, 17, 2)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_shofd"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(22, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7n3ux"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(33, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yfira"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(44, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ag3py"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(55, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_la8e7"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(66, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wwqg0"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(77, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jd4r3"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(88, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jo6ln"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(99, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ur5uv"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(110, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_52tc4"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(121, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_aeovt"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(132, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_u5jw5"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(143, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ukk6u"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(154, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i7h5s"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(165, 108, 11, 37)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_73x7p"]
+atlas = ExtResource("2_cqc5i")
+region = Rect2(176, 108, 11, 37)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_cr48w"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_shofd")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7n3ux")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yfira")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ag3py")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_la8e7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wwqg0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jd4r3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jo6ln")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ur5uv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_52tc4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_aeovt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_u5jw5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ukk6u")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i7h5s")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_73x7p")
+}],
+"loop": 1,
+"name": &"dig",
+"speed": 5.0
+}]
+
 [node name="VehicleBody" type="CharacterBody2D" unique_id=181190044]
 position = Vector2(7, 0)
 script = ExtResource("1_0pi4w")
@@ -368,7 +485,7 @@ disabled = true
 [node name="VehicleSprite" type="AnimatedSprite2D" parent="." unique_id=196292407]
 rotation = 1.5707964
 sprite_frames = SubResource("SpriteFrames_rgx34")
-animation = &"liebherr_ta230_lintronic"
+animation = &"flatbedTruck"
 
 [node name="frontLeftTireSprite" type="Sprite2D" parent="VehicleSprite" unique_id=1437522137]
 position = Vector2(-5, -7.5)
@@ -377,6 +494,25 @@ texture = SubResource("AtlasTexture_dyji8")
 [node name="frontRightTireSprite" type="Sprite2D" parent="VehicleSprite" unique_id=1122049355]
 position = Vector2(5, -7.5)
 texture = SubResource("AtlasTexture_dyji8")
+
+[node name="Blade" type="Sprite2D" parent="VehicleSprite" unique_id=379919139]
+position = Vector2(0, -12.5)
+texture = SubResource("AtlasTexture_eoxji")
+
+[node name="DirtMound" type="ColorRect" parent="VehicleSprite/Blade" unique_id=1083295715]
+offset_left = -8.5
+offset_top = -9.0
+offset_right = 8.5
+offset_bottom = -1.2140045
+color = Color(0.4309175, 0.27490065, 0.1992997, 1)
+
+[node name="TurretPivot" type="Node2D" parent="VehicleSprite" unique_id=2044255081]
+position = Vector2(0, 9.5)
+
+[node name="UpperHouse" type="AnimatedSprite2D" parent="VehicleSprite/TurretPivot" unique_id=1205882026]
+position = Vector2(0, -9.5)
+sprite_frames = SubResource("SpriteFrames_cr48w")
+animation = &"dig"
 
 [node name="RearAttatchmentPoint" type="Marker2D" parent="." unique_id=550559128]
 position = Vector2(-9.5, 0)

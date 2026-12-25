@@ -73,6 +73,8 @@ static func from_vehicle_data(data) -> VehicleDefinition:
 		def.cargo_bed_height_m = (0.57 if tall_load else 0.37) * height
 
 	_build_wheels(def, data, mass, wheelbase, height, layout, is_ag)
+	if tracked:
+		def.yaw_inertia_kgm2 = mass * (pow(1.3 * wheelbase, 2.0) + def.width_m * def.width_m) / 12.0
 	def.cog_position_m = Vector2.ZERO if tracked else Vector2(-0.08 * wheelbase, 0.0)
 
 	def.engine = _build_engine(float(data.engine.horse_power), float(data.engine.torque), is_ag or tracked)
@@ -117,7 +119,7 @@ static func _build_wheels(def: VehicleDefinition, data, mass: float, wheelbase: 
 
 	if tracked:
 		var per_side: int = 6
-		var half_len: float = 0.38 * def.length_m
+		var half_len: float = 0.5 * wheelbase
 		for side in [-1.0, 1.0]:
 			for i in per_side:
 				var cfg := _make_wheel(mass, per_side * 2, 0.4, tire, true, false, 1.0)
@@ -222,7 +224,7 @@ static func _build_drivetrain(def: VehicleDefinition, top_speed_kmh: float, trac
 	p.downshift_rpm_light = 0.45 * e.redline_rpm
 	p.downshift_rpm_full = 0.75 * e.peak_torque_rpm
 	p.min_rpm_after_upshift = 0.9 * e.peak_torque_rpm
-	p.max_launch_gear = 4 if is_ag else 3
+	p.max_launch_gear = 2 if is_ag else 3
 	if tracked:
 		p.drive_mode = DrivetrainParams.DriveMode.SKID_STEER
 	return p

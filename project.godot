@@ -23,6 +23,9 @@ GridManager="*uid://4kc4d2gimv0h"
 TradeSystem="*uid://bvphug6qryibc"
 Save="*uid://d1frtamvb3764"
 VehicleSimulator="*uid://b4wx70mkvw5gg"
+ConstructionManager="*uid://cdg0po0wf3qwe"
+RouteManager="*uid://qhoorwqh0ilx"
+FactoryManager="*uid://su4rqk4n6s64"
 
 [display]
 

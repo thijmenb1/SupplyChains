@@ -3,12 +3,14 @@ class_name TileTerrainProvider
 
 var terrain_layer: TileMapLayer
 var road_layer: TileMapLayer
+var road_network: Node2D
 var altitude_func: Callable
 var noise_alt: Noise
 var noise_moist: Noise
 var height_scale_m: float = 100.0
 var mud_wetness: float = 0.8
-var max_grade: float = 0.15
+var max_grade: float = 0.30
+var sea_level: float = -0.10
 
 var _noise_cache: Dictionary = {}
 var _mud_zones: Array[Rect2i] = []
@@ -41,12 +43,13 @@ func _surface_at(cell: Vector2i, wetness: float) -> SurfaceType:
 	for zone in _mud_zones:
 		if zone.has_point(cell):
 			return SurfaceType.get_surface(&"mud")
-	if road_layer != null and road_layer.get_cell_source_id(cell) != -1:
-		match road_layer.get_cell_atlas_coords(cell).y:
-			5, 6: return SurfaceType.get_surface(&"gravel")
-			7, 8: return SurfaceType.get_surface(&"concrete")
-			9, 10: return SurfaceType.get_surface(&"asphalt")
-			_: return SurfaceType.get_surface(&"dirt")
+	if road_network != null:
+		var world_pos_px := (Vector2(cell) + Vector2(0.5, 0.5)) * float(Global.TILE_SIZE)
+		var rtype = road_network.get_road_type_at(world_pos_px)
+		match rtype:
+			Tiles.SINGEL_ROAD_GRAVEL: return SurfaceType.get_surface(&"gravel")
+			Tiles.SINGEL_ROAD_CEMENT: return SurfaceType.get_surface(&"concrete")
+			Tiles.SINGEL_ROAD_ASPHALT: return SurfaceType.get_surface(&"asphalt")
 	var id: StringName = &"dirt"
 	if terrain_layer != null:
 		var a: Vector2i = terrain_layer.get_cell_atlas_coords(cell)
@@ -64,47 +67,52 @@ func _surface_at(cell: Vector2i, wetness: float) -> SurfaceType:
 		id = &"mud"
 	return SurfaceType.get_surface(id)
 
+func _raw_gradient(cell: Vector2i) -> Vector2:
+	var cell_m: float = float(Global.TILE_SIZE) / SimUnits.PX_PER_M
+	var x: float = float(cell.x)
+	var y: float = float(cell.y)
+	var k: float = height_scale_m / cell_m
+	if altitude_func.is_valid():
+		return Vector2(
+			(altitude_func.call(x + 0.5, y) - altitude_func.call(x - 0.5, y)) * k,
+			(altitude_func.call(x, y + 0.5) - altitude_func.call(x, y - 0.5)) * k)
+	if noise_alt != null:
+		return Vector2(
+			(noise_alt.get_noise_2d(x + 0.5, y) - noise_alt.get_noise_2d(x - 0.5, y)) * k,
+			(noise_alt.get_noise_2d(x, y + 0.5) - noise_alt.get_noise_2d(x, y - 0.5)) * k)
+	return Vector2.ZERO
+
+
 func _noise_info(cell: Vector2i) -> Vector3:
 	if _noise_cache.has(cell):
 		return _noise_cache[cell]
-	var gx: float = 0.0
-	var gy: float = 0.0
+	var g: Vector2 = _raw_gradient(cell).limit_length(max_grade)
 	var wet: float = 0.0
-	
-	if altitude_func.is_valid() or noise_alt != null:
-		var cell_m: float = float(Global.TILE_SIZE) / SimUnits.PX_PER_M
-		var x: float = float(cell.x)
-		var y: float = float(cell.y)
-		var k: float = height_scale_m / cell_m
-		
-		if altitude_func.is_valid():
-			gx = (altitude_func.call(x + 0.5, y) - altitude_func.call(x - 0.5, y)) * k
-			gy = (altitude_func.call(x, y + 0.5) - altitude_func.call(x, y - 0.5)) * k
-		else:
-			gx = (noise_alt.get_noise_2d(x + 0.5, y) - noise_alt.get_noise_2d(x - 0.5, y)) * k
-			gy = (noise_alt.get_noise_2d(x, y + 0.5) - noise_alt.get_noise_2d(x, y - 0.5)) * k
-			
-		var g := Vector2(gx, gy).limit_length(max_grade)
-		gx = g.x
-		gy = g.y
-		
 	if noise_moist != null:
 		wet = clampf((noise_moist.get_noise_2d(float(cell.x), float(cell.y)) + 0.1) / 0.9, 0.0, 1.0)
-	var info := Vector3(gx, gy, wet)
+	var info := Vector3(g.x, g.y, wet)
 	_noise_cache[cell] = info
 	return info
 
-
-func measure_grade(area: Rect2i) -> void:
-	var steepest: float = 0.0
+func measure_grade(area: Rect2i, step: int = 4) -> void:
+	var grades := PackedFloat32Array()
+	for cx in range(area.position.x, area.end.x, step):
+		for cy in range(area.position.y, area.end.y, step):
+			if altitude_func.is_valid() and altitude_func.call(float(cx), float(cy)) <= sea_level:
+				continue
+			grades.append(_raw_gradient(Vector2i(cx, cy)).length())
+	if grades.is_empty():
+		print("TileTerrainProvider: no land cells in the area")
+		return
+	grades.sort()
+	var n: int = grades.size()
 	var sum: float = 0.0
-	var n: int = 0
-	for cx in range(area.position.x, area.end.x):
-		for cy in range(area.position.y, area.end.y):
-			var info: Vector3 = _noise_info(Vector2i(cx, cy))
-			var g: float = Vector2(info.x, info.y).length()
-			steepest = maxf(steepest, g)
-			sum += g
-			n += 1
-	print("TileTerrainProvider: steepest %.1f %%, average %.1f %% (height_scale_m = %.1f)" % [
-		steepest * 100.0, sum / maxf(float(n), 1.0) * 100.0, height_scale_m])
+	var over: int = 0
+	for g in grades:
+		sum += g
+		if g > max_grade:
+			over += 1
+	print("TileTerrainProvider (land, uncapped, %d cells): median %.1f %% | mean %.1f %% | p90 %.1f %% | p99 %.1f %% | max %.0f %% | %.1f %% of cells above %.0f %% | %.1f m per altitude unit" % [
+		n, grades[n / 2] * 100.0, sum / float(n) * 100.0, grades[int(n * 0.9)] * 100.0,
+		grades[int(n * 0.99)] * 100.0, grades[n - 1] * 100.0, 100.0 * float(over) / float(n),
+		max_grade * 100.0, height_scale_m])

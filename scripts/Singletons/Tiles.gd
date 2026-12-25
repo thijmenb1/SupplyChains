@@ -12,6 +12,7 @@ const ROAD_TERRAIN: int = 0
 const SINGEL_ROAD_GRAVEL : int = 10
 const SINGEL_ROAD_CEMENT : int = 11
 const SINGEL_ROAD_ASPHALT: int = 12
+const SINGEL_ROAD_DIRT	 : int = 13
 const AIRSTRIP_DIRT		 : int = 2
 const CONSTRUCTION_MARKER: int = 4
 

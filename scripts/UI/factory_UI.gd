@@ -114,7 +114,7 @@ func _process(_delta: float) -> void:
 		return
 	
 	var factoryInstance: FactoryInstance = null
-	for factory in Global.factorys:
+	for factory in FactoryManager.factorys:
 		if factory.factory_name == Global.factory_ui_selected:
 			factoryInstance = factory
 			break

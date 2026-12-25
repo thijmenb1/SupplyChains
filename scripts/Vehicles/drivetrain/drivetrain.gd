@@ -23,6 +23,7 @@ var stalled: bool = false
 var shifting: bool = false
 var clutch_locked: bool = false
 var diff_lock_override: float = -1.0
+var hold_low_gear: bool = false
 
 var rpm: float = 0.0
 var engine_torque_nm: float = 0.0
@@ -104,16 +105,17 @@ func get_gear_label() -> String:
 	return str(gear)
 
 func pick_launch_gear(mass_kg: float, grade: float) -> int:
-	var f_req: float = mass_kg * (SimUnits.GRAVITY * (0.06 + maxf(grade, 0.0)) + 0.4)
-	var t_avail: float = engine.peak_torque_nm * 0.7 * params.efficiency
-	var best: int = 1
-	for g in range(1, get_gear_count() + 1):
-		var f_wheel: float = t_avail * get_ratio(g) / _avg_radius
-		if f_wheel >= f_req * 1.15:
-			best = g
-		else:
-			break
-	return mini(best, params.max_launch_gear)
+	return 1
+#	var f_req: float = mass_kg * (SimUnits.GRAVITY * (0.06 + maxf(grade, 0.0)) + 0.4)
+#	var t_avail: float = engine.peak_torque_nm * 0.7 * params.efficiency
+#	var best: int = 1
+#	for g in range(1, get_gear_count() + 1):
+#		var f_wheel: float = t_avail * get_ratio(g) / _avg_radius
+#		if f_wheel >= f_req * 1.15:
+#			best = g
+#		else:
+#			break
+#	return mini(best, params.max_launch_gear)
 
 
 func pick_gear_for_speed(omega_driveline: float) -> int:
@@ -153,7 +155,7 @@ func update(dt: float, throttle: float, direction: int, manual_gear: int, steer:
 	var i_r: float = 0.0
 	var t_e: float = 0.0
 	var thr: float = throttle
-
+	
 	if stalled:
 		_restart_timer += dt
 		omega_e = maxf(omega_e - STALL_WIND_DOWN * dt, 0.0)
@@ -172,6 +174,8 @@ func update(dt: float, throttle: float, direction: int, manual_gear: int, steer:
 	elif connected:
 		var launch: float = lerpf(engine.idle_rpm, params.launch_rpm_max, throttle) * SimUnits.RPM_TO_RADS
 		var target: float = maxf(maxf(omega_in, 0.0), launch)
+		if clutch < 0.9:
+			target = minf(target, params.launch_rpm_max * SimUnits.RPM_TO_RADS)
 		omega_e += (target - omega_e) * (1.0 - exp(-dt * SLIP_MODE_RESPONSE))
 		rpm = omega_e * SimUnits.RADS_TO_RPM
 		thr = maxf(throttle, _governor(rpm))
@@ -194,6 +198,8 @@ func update(dt: float, throttle: float, direction: int, manual_gear: int, steer:
 func finish_step() -> void:
 	if clutch_locked:
 		omega_e = maxf(_driveline_speed() * _ratio_now, 0.0)
+	var max_omega: float = engine.redline_rpm * SimUnits.RPM_TO_RADS
+	omega_e = minf(omega_e, max_omega)
 	rpm = omega_e * SimUnits.RADS_TO_RPM
 	engine_torque_nm = _t_e
 	throttle_effective = _thr_now
@@ -223,13 +229,32 @@ func _update_clutch(dt: float, throttle: float, connected: bool, rpm_in: float) 
 	if not connected:
 		clutch = maxf(clutch - 8.0 * dt, 0.0)
 		return
-	var coasting_stop: bool = throttle < 0.05 and rpm_in < engine.idle_rpm * COAST_OPEN_FRACTION
+	var wheel_speed: float = absf(_driveline_speed()) * _avg_radius
+	var coasting_stop: bool = throttle < 0.02 and rpm_in < engine.idle_rpm * COAST_OPEN_FRACTION and wheel_speed < 0.2
 	if coasting_stop:
-		clutch = maxf(clutch - 6.0 * dt, 0.0)
+		clutch = maxf(clutch - 3.0 * dt, 0.0)
+		return
+
+	var t_eng: float = params.clutch_engage_time if wheel_speed < 0.8 else params.shift_engage_time
+	var target_clutch: float = 1.0
+
+	if wheel_speed < 0.8:
+		var engage_rpm: float = engine.idle_rpm + 150.0
+		var full_lock_rpm: float = maxf(params.launch_rpm_max, engage_rpm + 400.0)
+		var rpm_factor: float = clampf((rpm - engage_rpm) / (full_lock_rpm - engage_rpm), 0.15, 1.0)
+		target_clutch = rpm_factor
+
+		var avg_slip: float = 0.0
+		for w: SimWheel in _driven:
+			avg_slip += w.slip_ratio
+		avg_slip /= maxf(float(_driven.size()), 1.0)
+		if avg_slip > 0.25:
+			target_clutch *= 0.6
+
+	if clutch < target_clutch:
+		clutch = minf(clutch + dt / maxf(t_eng, 0.02), target_clutch)
 	else:
-		var wheel_speed: float = absf(_driveline_speed()) * _avg_radius
-		var t_eng: float = params.clutch_engage_time if wheel_speed < 0.8 else params.shift_engage_time
-		clutch = minf(clutch + dt / maxf(t_eng, 0.02), 1.0)
+		clutch = maxf(clutch - 4.0 * dt, target_clutch)
 
 
 func _stall() -> void:
@@ -304,6 +329,8 @@ func _update_gear(dt: float, throttle: float, direction: int, manual_gear: int, 
 		elif params.auto_shift:
 			desired = _auto_gear(throttle)
 	if desired != gear:
+		if hold_low_gear and gear >= 1 and desired > gear:
+			return
 		_pending_gear = desired
 		shifting = true
 		_shift_timer = params.shift_time
@@ -323,6 +350,8 @@ func _auto_gear(throttle: float) -> int:
 	avg_slip /= maxf(float(_driven.size()), 1.0)
 	if avg_slip > 0.3 and gear > 1 and absf(_ctx_speed) < 3.0:
 		return gear - 1
+	if gear < n and rpm >= up_rpm and avg_slip < 0.25:
+		return gear + 1
 	elif gear > 1:
 		var rpm_down: float = rpm * ratios[gear - 2] / ratios[gear - 1]
 		if rpm_down < engine.redline_rpm * 0.95:

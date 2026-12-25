@@ -30,6 +30,7 @@
 [ext_resource type="Script" uid="uid://p1esit41o8w5" path="res://scripts/UI/accepted_orders.gd" id="25_tqkrj"]
 [ext_resource type="Texture2D" uid="uid://id3fwy1fxtjc" path="res://assets/UI/Icons/bars-solid.png" id="28_331jc"]
 [ext_resource type="PackedScene" uid="uid://cwaxeogvp7u6d" path="res://scenes/UI/pause_menu.tscn" id="29_eeaqk"]
+[ext_resource type="Script" uid="uid://dktfrmq8g8j4v" path="res://scripts/UI/dev_panel.gd" id="30_y52ao"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gdt2y"]
 bg_color = Color(0, 0, 0, 0.5)
@@ -1738,6 +1739,7 @@ text = "x"
 horizontal_alignment = 1
 
 [node name="Shop" type="Panel" parent="Control" unique_id=1320654950]
+visible = false
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -2307,6 +2309,42 @@ offset_right = 1260.0
 offset_bottom = 93.0
 text = "press enter to skip tutorial"
 autowrap_mode = 3
+
+[node name="DevPanel" type="Panel" parent="Control" unique_id=1315986775]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -90.5
+offset_top = -69.0
+offset_right = 90.5
+offset_bottom = 69.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("30_y52ao")
+
+[node name="VBox" type="VBoxContainer" parent="Control/DevPanel" unique_id=1123686545]
+layout_mode = 1
+offset_left = 5.0
+offset_top = 5.0
+offset_right = 176.0
+offset_bottom = 133.0
+
+[node name="StatusLabel" type="Label" parent="Control/DevPanel/VBox" unique_id=642841474]
+layout_mode = 2
+
+[node name="FillTypeOption" type="OptionButton" parent="Control/DevPanel/VBox" unique_id=264715478]
+layout_mode = 2
+
+[node name="FillButton" type="Button" parent="Control/DevPanel/VBox" unique_id=1947522655]
+layout_mode = 2
+text = "Fill Selected"
+
+[node name="EmptyButton" type="Button" parent="Control/DevPanel/VBox" unique_id=629650136]
+layout_mode = 2
+text = "Empty Selected"
 
 [node name="MouseUI" type="Panel" parent="." unique_id=1595812561]
 visible = false

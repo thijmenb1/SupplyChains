@@ -7,14 +7,14 @@ extends Panel
 var number: int
 
 func _ready():
-	NameLabel.text = Global.get_route_display_name(number - 1)
-	if Global.route_color.size() > number -1:
-		style_box.bg_color = Global.route_color[number - 1]
+	NameLabel.text = RouteManager.get_route_display_name(number - 1)
+	if RouteManager.route_color.size() > number -1:
+		style_box.bg_color = RouteManager.route_color[number - 1]
 	else:
 		var color: Color = Color(randf(), randf(), randf())
-		Global.route_color.append(color)
+		RouteManager.route_color.append(color)
 		style_box.bg_color = color
 
 func _on_delete_route_gui_input(event):
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		Global.remove_route(number -1)
+		RouteManager.remove_route(number -1)

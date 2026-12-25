@@ -9,7 +9,7 @@ const MAX_STEP: float = 0.12
 const MAX_SUSPENSION_STEP: float = 1.0 / 30.0
 const MAX_GRADE: float = 0.6
 const MAX_TILT: float = 0.25
-const STICTION_SPEED: float = 0.15
+const STICTION_SPEED: float = 0.35
 const HITCH_LOAD_FRACTION: float = 0.15
 const SKID_KP: float = 4.0
 const SKID_KI: float = 3.0
@@ -167,12 +167,27 @@ func step(dt: float, ctl: VehicleControls) -> void:
 	var brake: float = 1.0 if ctl.hold else ctl.brake
 	var sum_fx: float = 0.0
 	var sum_fy: float = 0.0
+	var gd: GroundDeformation = Global.ground_deformation
 	for w in wheels:
 		w.brake_request = brake
 		w.abs_allowed = not ctl.hold
 		var vix: float = u - r * w.yl
 		var viy: float = v + r * w.xl
 		TireModel.update(w, dt, vix * w.cos_steer + viy * w.sin_steer, -vix * w.sin_steer + viy * w.cos_steer)
+
+		if gd != null:
+			var w_world_px: Vector2 = SimUnits.vec_m_to_px(w.world_pos_m)
+			var tile: Vector2i = Global.terrain_layer.local_to_map(w_world_px)
+			var alt: float = terrain.altitude_func.call(float(tile.x), float(tile.y)) if terrain != null and terrain.altitude_func.is_valid() else 0.0
+			var soil: SoilType = SoilDatabase.get_soil(SoilDatabase.get_soil_kind_at(tile.x, tile.y, alt, w.moisture))
+
+			if absf(w.omega * w.config.radius) > 0.1:
+				var contact_area: float = maxf(0.08, w.config.radius * 0.35)
+				gd.stamp_wheel(w_world_px, w.normal_load, contact_area, soil, w.moisture, w.slip_ratio, dt)
+
+			var rut_depth: float = gd.get_rut_depth(w_world_px)
+			w.fx_roll += -signf(w.omega) * w.normal_load * (soil.rolling_resistance + rut_depth * 0.12)
+
 		var f_long: float = w.fx + w.fx_roll
 		w.force_body = Vector2(f_long * w.cos_steer - w.fy * w.sin_steer, f_long * w.sin_steer + w.fy * w.cos_steer)
 		sum_fx += w.force_body.x
@@ -216,6 +231,15 @@ func step(dt: float, ctl: VehicleControls) -> void:
 	u += dq.x
 	v += dq.y
 	r += dq.z
+
+	var f_hold_max: float = weight_n * get_avg_mu()
+	var f_grav: float = (total_mass + towed_mass) * SimUnits.GRAVITY * cos_slope * _grade_b.length()
+	if ctl.hold and absf(u) < STICTION_SPEED and absf(v) < STICTION_SPEED:
+		if f_grav <= f_hold_max:
+			u = 0.0
+			v = 0.0
+			r = 0.0
+
 	var a: float = -r * dt
 	var nu: float = u * cos(a) - v * sin(a)
 	var nv: float = u * sin(a) + v * cos(a)
@@ -224,11 +248,6 @@ func step(dt: float, ctl: VehicleControls) -> void:
 	var origin_velocity := Vector2(u + r * cog.y, v - r * cog.x)
 	pos_m += origin_velocity.rotated(yaw + 0.5 * r * dt) * dt
 	yaw = wrapf(yaw + r * dt, -PI, PI)
-
-	if ctl.hold and absf(u) < STICTION_SPEED and absf(v) < STICTION_SPEED and _grade_b.length() < 0.8 * get_avg_mu():
-		u = 0.0
-		v = 0.0
-		r = 0.0
 
 	var moment_pitch: float = -sum_fx * cog_height - tow_force_x * (cog_height - def.hitch_height_m)
 	_integrate_body_motion(dt, moment_pitch, -sum_fy * cog_height, weight_n + hitch_vertical, hitch_vertical * hitch_x)

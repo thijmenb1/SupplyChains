@@ -115,9 +115,9 @@ func _process(_delta):
 	elif popup_time_left <= 0.0:
 		if Global.build_stage != Global.BuildStage.READY:
 			popUpText.text = get_tutorial_text()
-		elif Global.baseTiles.size() == 0:
+		elif GridManager.baseTiles.size() == 0:
 			popUpText.text = "You first have to place a base"
-		elif Global.baseTiles.size() < Global.BASE_TILES_REQUIRED:
+		elif GridManager.baseTiles.size() < Global.BASE_TILES_REQUIRED:
 			popUpText.text = "Your base must be at least %d tiles" % Global.BASE_TILES_REQUIRED
 		else:
 			var hint: String = get_route_hint_text()
@@ -129,7 +129,7 @@ func get_tutorial_text() -> String:
 	var prefix: String = "Step %d/6: " % Global.get_tutorial_step()
 	match Global.build_stage:
 		Global.BuildStage.PLACE_RUNWAY:
-			return prefix + "Build a runway. Click and drag on open ground (at least %d tiles long)" % level.AIRSTRIP_MIN_LENGTH
+			return prefix + "Build a runway. Click and drag on open ground (at least %d tiles long)" % level.build_tools.AIRSTRIP_MIN_LENGTH
 		Global.BuildStage.PLACE_RESOURCE_BOX:
 			return prefix + "Place the resource box close to the runway (it holds the iron beams for the terminal)"
 		Global.BuildStage.PLACE_TERMINAL:
@@ -139,7 +139,7 @@ func get_tutorial_text() -> String:
 				return prefix + "Waiting for the runway to finish building..."
 			return prefix + "Click and drag a taxiway to connect the terminal to the runway"
 		Global.BuildStage.PLACE_BASE_TILES:
-			return prefix + "Place %d base tiles for your vehicles to park (%d/%d)" % [Global.BASE_TILES_REQUIRED, Global.baseTiles.size(), Global.BASE_TILES_REQUIRED]
+			return prefix + "Place %d base tiles for your vehicles to park (%d/%d)" % [Global.BASE_TILES_REQUIRED, GridManager.baseTiles.size(), Global.BASE_TILES_REQUIRED]
 	return ""
 
 func _step(number: int, text: String) -> String:
@@ -153,26 +153,26 @@ func _building_type(b) -> String:
 	return ""
 
 func _has_factory(type: String) -> bool:
-	for f in Global.factorys:
+	for f in FactoryManager.factorys:
 		if f.factory_type == type:
 			return true
 	return false
 
 func _has_site(type: String) -> bool:
-	for s in Global.construction_sites:
+	for s in ConstructionManager.sites:
 		if s.result.get("factory_type", "") == type:
 			return true
 	return false
 
 func _has_mine_with(resource: String) -> bool:
-	for f in Global.factorys:
+	for f in FactoryManager.factorys:
 		if f.factory_type == "mine" and f.mine_resources.has(resource):
 			return true
 	return false
 
 func _find_route(src_type: String, dst_type: String, resource: String) -> int:
-	for i in Global.routes.size():
-		var r: Dictionary = Global.routes[i]
+	for i in RouteManager.routes.size():
+		var r: Dictionary = RouteManager.routes[i]
 		if r.is_empty():
 			continue
 		if _building_type(r.get("source")) != src_type or _building_type(r.get("destination")) != dst_type:
@@ -211,16 +211,16 @@ func get_production_hint_text() -> String:
 		if gravel_route == -1:
 			return _step(8, "Open the route menu and create a route from your mine to the cargo terminal for gravel")
 		if not _route_has_vehicle(gravel_route):
-			return _step(8, "Assign a hauling vehicle to %s (buy one in the shop if all are busy) so it brings the gravel to the terminal" % Global.get_route_display_name(gravel_route))
+			return _step(8, "Assign a hauling vehicle to %s (buy one in the shop if all are busy) so it brings the gravel to the terminal" % RouteManager.get_route_display_name(gravel_route))
 		return _step(8, "Gravel is on its way to the terminal (%d/5 in stock)" % gravel_stock)
 	
 	if blast_site and not blast_built:
-		for i in Global.routes.size():
-			var r: Dictionary = Global.routes[i]
+		for i in RouteManager.routes.size():
+			var r: Dictionary = RouteManager.routes[i]
 			if r.is_empty() or not r.has("construction_type"):
 				continue
 			if not _route_has_vehicle(i):
-				return _step(10, "Assign a vehicle to %s so it delivers the materials for the blast furnace (buy another vehicle if all are busy)" % Global.get_route_display_name(i))
+				return _step(10, "Assign a vehicle to %s so it delivers the materials for the blast furnace (buy another vehicle if all are busy)" % RouteManager.get_route_display_name(i))
 		return _step(10, "Your vehicles are delivering the materials for the blast furnace, please wait")
 	
 	if not _has_mine_with("ironOre"):
@@ -230,7 +230,7 @@ func get_production_hint_text() -> String:
 	if ore_route == -1:
 		return _step(12, "Create a route from the iron ore mine to the blast furnace (resource: ironOre)")
 	if not _route_has_vehicle(ore_route):
-		return _step(12, "Assign a hauling vehicle to %s so it brings the iron ore to the blast furnace" % Global.get_route_display_name(ore_route))
+		return _step(12, "Assign a hauling vehicle to %s so it brings the iron ore to the blast furnace" % RouteManager.get_route_display_name(ore_route))
 	
 	var beam_route: int = _find_route("blast", "cargoTerminal", "ironBeam")
 	if beam_route == -1:
@@ -258,7 +258,7 @@ func get_route_hint_text() -> String:
 	if Global.get_warehouse() != null:
 		return ""
 	var terminal_site: ConstructionSite = null
-	for site in Global.construction_sites:
+	for site in ConstructionManager.sites:
 		if site.result.get("factory_type", "") == "cargoTerminal":
 			terminal_site = site
 	if terminal_site == null:
@@ -285,10 +285,10 @@ func get_route_hint_text() -> String:
 		return "Step 6/6: Your tractor is bringing the iron beams to the terminal (%d/%d delivered) \n press 9 too speed up time and us 8 to slow it back down" % [delivered, needed]
 	
 	var route_name: String = "the route"
-	for i in Global.routes.size():
-		var route: Dictionary = Global.routes[i]
+	for i in RouteManager.routes.size():
+		var route: Dictionary = RouteManager.routes[i]
 		if not route.is_empty() and route.get("destination") == terminal_site:
-			route_name = Global.get_route_display_name(i)
+			route_name = RouteManager.get_route_display_name(i)
 			break
 	
 	return "Step 6/6: Click your tractor, choose %s in its route menu and click to assign it, so it delivers the iron beams to the terminal" % route_name
@@ -309,7 +309,7 @@ func _on_texture_rect_gui_input_factory(event: InputEvent, index: int) -> void:
 		var selectedY: float
 		Global.selcted_tile = Tiles.factories[index]["tile"]
 		Global.selected_factory_type = Tiles.factories[index]["name"]
-		Global.show_factory_cost(Global.selected_factory_type)
+		ConstructionManager.show_factory_cost(Global.selected_factory_type)
 		selectedY = 5.5 + (32 * index) + (4 * index)
 		selectedX = 5.5
 		extendedTileUISelcter_factory.position = Vector2(selectedX, selectedY)

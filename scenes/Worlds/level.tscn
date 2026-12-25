@@ -1,11 +1,19 @@
 [gd_scene format=3 uid="uid://bl74uw6ifs8nc"]
 
-[ext_resource type="Script" uid="uid://c2216beq6lv3d" path="res://scripts/Worlds/level.gd" id="1_66861"]
-[ext_resource type="PackedScene" uid="uid://cpjnm3x3m8v3p" path="res://scenes/tree.tscn" id="2_eoxji"]
+[ext_resource type="Script" uid="uid://c2216beq6lv3d" path="res://scripts/World/level.gd" id="1_66861"]
 [ext_resource type="Script" uid="uid://cjin8kr4jkocj" path="res://scripts/Main systems/day_night_cycle.gd" id="3_f661g"]
+[ext_resource type="Texture2D" uid="uid://75dsevqtlum2" path="res://assets/Tilemaps/Vegitation.png" id="3_sskih"]
 [ext_resource type="TileSet" uid="uid://x2kxi7jmy2f8" path="res://assets/Tilemaps/tileset.tres" id="4_sskih"]
+[ext_resource type="Script" uid="uid://b408526ku3ap" path="res://scripts/Roads/RoadNetwork.gd" id="5_eoxji"]
+[ext_resource type="Script" uid="uid://bypqp21pmmdvw" path="res://scripts/Terrain/ground_deformation.gd" id="5_f661g"]
+[ext_resource type="Script" uid="uid://dixclxav0a67n" path="res://scripts/Main systems/build_tool_controller.gd" id="5_ovoop"]
+[ext_resource type="Script" uid="uid://dxbvsv33xaaen" path="res://scripts/World/world_generator.gd" id="5_v71bn"]
 [ext_resource type="Script" uid="uid://je3tllme6ye" path="res://scripts/Main systems/cameraMovement.gd" id="5_vs70h"]
 [ext_resource type="PackedScene" uid="uid://csdmgwhlyp0j" path="res://scenes/UI/ui.tscn" id="6_v71bn"]
+
+[sub_resource type="Gradient" id="Gradient_klq6b"]
+offsets = PackedFloat32Array(0, 0.09663866, 0.18067227, 0.22268908, 0.26890758, 0.34453782, 0.83613443, 0.89495796, 0.9327731, 0.9831933, 1)
+colors = PackedColorArray(0.24705882, 0.20784314, 0.32156864, 1, 0.12156863, 0.1254902, 0.23137255, 1, 0.35652, 0.25560004, 0.36, 1, 0.56, 0.3808, 0.44352, 1, 0.74, 0.62160003, 0.63935995, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.7411765, 0.62352943, 0.6392157, 1, 0.56078434, 0.38039216, 0.44313726, 1, 0.35686275, 0.25490198, 0.36078432, 1, 0.24705882, 0.20784314, 0.32156864, 1)
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_ppgk2"]
 frequency = 0.002
@@ -74,13 +82,6 @@ fractal_octaves = 2
 [sub_resource type="NoiseTexture2D" id="NoiseTexture2D_pbr2f"]
 noise = SubResource("FastNoiseLite_f661g")
 
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_sskih"]
-frequency = 0.03
-fractal_octaves = 2
-
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_q4btp"]
-noise = SubResource("FastNoiseLite_sskih")
-
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_vs70h"]
 frequency = 0.028
 fractal_octaves = 2
@@ -102,12 +103,25 @@ fractal_octaves = 2
 [sub_resource type="NoiseTexture2D" id="NoiseTexture2D_c6xfv"]
 noise = SubResource("FastNoiseLite_ovoop")
 
-[sub_resource type="Gradient" id="Gradient_klq6b"]
-offsets = PackedFloat32Array(0, 0.09663866, 0.18067227, 0.22268908, 0.26890758, 0.34453782, 0.83613443, 0.89495796, 0.9327731, 0.9831933, 1)
-colors = PackedColorArray(0.24705882, 0.20784314, 0.32156864, 1, 0.12156863, 0.1254902, 0.23137255, 1, 0.35652, 0.25560004, 0.36, 1, 0.56, 0.3808, 0.44352, 1, 0.74, 0.62160003, 0.63935995, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.7411765, 0.62352943, 0.6392157, 1, 0.56078434, 0.38039216, 0.44313726, 1, 0.35686275, 0.25490198, 0.36078432, 1, 0.24705882, 0.20784314, 0.32156864, 1)
-
-[node name="Level" type="Node2D" unique_id=765950742 node_paths=PackedStringArray("TerrainLayer", "TopoLayer", "ConstructionLayer", "OreLayer", "RoadLayer", "PreviewLayer", "camera", "TreeLayer")]
+[node name="Level" type="Node2D" unique_id=765950742 node_paths=PackedStringArray("TerrainLayer", "TopoLayer", "gd", "ConstructionLayer", "OreLayer", "RoadLayer", "road_network", "PreviewLayer", "world_gen", "build_tools")]
 script = ExtResource("1_66861")
+TerrainLayer = NodePath("TerrainLayer")
+TopoLayer = NodePath("TopoLayer")
+gd = NodePath("GroundDeformation")
+ConstructionLayer = NodePath("ConstructionLayer")
+OreLayer = NodePath("OreLayer")
+RoadLayer = NodePath("RoadLayer")
+road_network = NodePath("RoadNetwork")
+PreviewLayer = NodePath("PreviewLayer")
+world_gen = NodePath("WorldGenerator")
+build_tools = NodePath("BuildToolController")
+
+[node name="DayNightLayer" type="CanvasModulate" parent="." unique_id=2125765783]
+script = ExtResource("3_f661g")
+color_gradient = SubResource("Gradient_klq6b")
+
+[node name="WorldGenerator" type="Node2D" parent="." unique_id=384724133 node_paths=PackedStringArray("TerrainLayer", "TopoLayer", "OreLayer", "RoadLayer", "VegitationLayer", "camera")]
+script = ExtResource("5_v71bn")
 noiseHeigthText = SubResource("NoiseTexture2D_2r41h")
 noiseContText = SubResource("NoiseTexture2D_b5e8p")
 noiseRidgText = SubResource("NoiseTexture2D_7tcks")
@@ -117,23 +131,23 @@ noiseMoistText = SubResource("NoiseTexture2D_b121j")
 noiseCoalText = SubResource("NoiseTexture2D_ta72f")
 noiseIronText = SubResource("NoiseTexture2D_limp8")
 noiseLimestoneText = SubResource("NoiseTexture2D_pbr2f")
-noiseCopperText = SubResource("NoiseTexture2D_q4btp")
+noiseCopperText = SubResource("NoiseTexture2D_uhosm")
 noiseSilicaText = SubResource("NoiseTexture2D_uhosm")
 noiseGoldText = SubResource("NoiseTexture2D_sa6i6")
 noiseOilText = SubResource("NoiseTexture2D_c6xfv")
-TerrainLayer = NodePath("TerrainLayer")
-TopoLayer = NodePath("TopoLayer")
-ConstructionLayer = NodePath("ConstructionLayer")
-OreLayer = NodePath("OreLayer")
-RoadLayer = NodePath("RoadLayer")
-PreviewLayer = NodePath("PreviewLayer")
-camera = NodePath("Camera2D")
-TreeScene = ExtResource("2_eoxji")
-TreeLayer = NodePath("TreeLayer")
+TerrainLayer = NodePath("../TerrainLayer")
+TopoLayer = NodePath("../TopoLayer")
+OreLayer = NodePath("../OreLayer")
+RoadLayer = NodePath("../RoadLayer")
+VegitationLayer = NodePath("../VegitationLayer")
+AtlasVegitation = ExtResource("3_sskih")
+camera = NodePath("../Camera2D")
 
-[node name="DayNightLayer" type="CanvasModulate" parent="." unique_id=2125765783]
-script = ExtResource("3_f661g")
-color_gradient = SubResource("Gradient_klq6b")
+[node name="BuildToolController" type="Node2D" parent="." unique_id=1725981335 node_paths=PackedStringArray("road_layer", "preview_layer", "road_network")]
+script = ExtResource("5_ovoop")
+road_layer = NodePath("../RoadLayer")
+preview_layer = NodePath("../PreviewLayer")
+road_network = NodePath("../RoadNetwork")
 
 [node name="TerrainLayer" type="TileMapLayer" parent="." unique_id=1631270430]
 tile_set = ExtResource("4_sskih")
@@ -143,14 +157,20 @@ tile_set = ExtResource("4_sskih")
 [node name="OreLayer" type="TileMapLayer" parent="." unique_id=678250414]
 tile_set = ExtResource("4_sskih")
 
-[node name="RoadLayer" type="TileMapLayer" parent="." unique_id=2098542376]
+[node name="VegitationLayer" type="Node2D" parent="." unique_id=176488556]
+
+[node name="GroundDeformation" type="Node2D" parent="." unique_id=1275537633]
+script = ExtResource("5_f661g")
+
+[node name="RoadNetwork" type="Node2D" parent="." unique_id=140721626]
+script = ExtResource("5_eoxji")
+
+[node name="RoadLayer" type="TileMapLayer" parent="." unique_id=1494711677]
 tile_set = ExtResource("4_sskih")
 
 [node name="ConstructionLayer" type="TileMapLayer" parent="." unique_id=2061319638]
 modulate = Color(1, 1, 1, 0.5)
 tile_set = ExtResource("4_sskih")
-
-[node name="TreeLayer" type="Node2D" parent="." unique_id=176488556]
 
 [node name="PreviewLayer" type="TileMapLayer" parent="." unique_id=291778715]
 modulate = Color(1, 1, 1, 0.5)

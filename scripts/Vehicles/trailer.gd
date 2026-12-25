@@ -23,7 +23,7 @@ func _ready():
 	vehicleID = vehicleType + "*" + str(vehicleNumber)
 	VehicleManager.register_vehicle(vehicleID, self)
 	
-	vehicleSpecs = Global.getVehicleProperties(vehicleType)
+	vehicleSpecs = VehicleManager.getVehicleProperties(vehicleType)
 	if vehicleSpecs != null and vehicleSpecs.transport != null:
 		cargo = CargoComponent.new()
 		add_child(cargo)
@@ -104,10 +104,8 @@ func follow_pivoted(delta: float) -> void:
 	var hitch_length: float = max(tow_offset.length(), 1.0)
 	
 	var tow_speed: float = 0.0
-	if "movement" in towing_vehicle and towing_vehicle.movement:
-		tow_speed = towing_vehicle.movement.current_speed * Global.speed_tier
-		if towing_vehicle.movement.is_reversing:
-			tow_speed = -tow_speed
+	if "sim" in towing_vehicle and towing_vehicle.sim != null:
+		tow_speed = towing_vehicle.sim.u * SimUnits.PX_PER_M * Global.speed_tier
 	
 
 	var articulation: float = wrapf(towing_vehicle.rotation - rotation, -PI, PI)
